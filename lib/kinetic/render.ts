@@ -9,12 +9,12 @@
 // Quality level (high/medium/low) trades the remaining decoration for frame rate.
 
 import { computeFrame } from './frame';
-import { REQUIRED_FONT_LOADS, STYLES, fontCss } from './styles';
+import { REQUIRED_FONT_LOADS, fontCss, resolveStyle, type StyleDef } from './styles';
+import { DEFAULT_LOOK, layoutKey, type Look } from './look';
 import { drawDoodle } from './doodles';
 import { PIXEL_BUDGET, QUALITY_PROFILE, type QualityLevel } from './governor';
 import type { DrawWord, FontKey, Frame, VisualTimeline } from './types';
-import { mix } from './util';
-import type { ColorMode } from './emotion';
+import { clamp, easeInOutCubic, easeOutCubic, lerp, mix } from './util';
 
 export type ArtworkAmount = 'off' | 'background';
 
@@ -24,14 +24,8 @@ export type RendererOptions = {
   quality: QualityLevel;
   /** 'unmodified' = show artwork only as-is (required for Spotify art): no backdrop dimming, masks, tilt or recolouring. */
   artworkPolicy: 'full' | 'unmodified';
-  colorMode: ColorMode;
-  emojis: boolean;
-  doodles: boolean;
-  artwork: ArtworkAmount;
-  /** the generative show in instrumental breaks */
-  interlude: boolean;
-  /** film grain, halftone dots and scanlines (default true) */
-  texture: boolean;
+  /** every user customisation (see look.ts) */
+  look: Look;
 };
 
 type Ls = CanvasRenderingContext2D & { letterSpacing?: string };
@@ -46,8 +40,9 @@ export class KineticRenderer {
   height = 0;
   private artwork: CanvasImageSource | null = null;
   private artworkPattern: CanvasPattern | null = null;
-  /** 56px copy of the cover: scaling it up is a free, cheap blur for the background layer */
-  private artworkSoft: HTMLCanvasElement | null = null;
+  private artworkSrc: CanvasImageSource | null = null;
+  /** small copies of the cover: scaling one up is a free, cheap blur (20px dreamy, 56px soft, 220px sharp) */
+  private artworkSoft = new Map<number, HTMLCanvasElement>();
   private grainPattern: CanvasPattern | null = null;
   private scanPattern: CanvasPattern | null = null;
   private halftoneCache = new Map<string, HTMLCanvasElement>();
@@ -63,13 +58,9 @@ export class KineticRenderer {
     motionScale: 1,
     quality: 'high',
     artworkPolicy: 'full',
-    colorMode: 'blend',
-    emojis: true,
-    doodles: true,
-    artwork: 'background',
-    interlude: true,
-    texture: true,
+    look: DEFAULT_LOOK,
   };
+  private lastLookKey = '';
   /** export mode: draw at exactly the pixel size asked for (no DPR cap or pixel budget) */
   exact = false;
 
@@ -104,17 +95,8 @@ export class KineticRenderer {
   setArtwork(img: CanvasImageSource | null) {
     this.artwork = img;
     this.artworkPattern = null;
-    this.artworkSoft = null;
-    if (img) {
-      const s = document.createElement('canvas');
-      s.width = s.height = 56;
-      const sc = s.getContext('2d');
-      if (sc) {
-        sc.imageSmoothingQuality = 'high';
-        sc.drawImage(img, 0, 0, 56, 56);
-        this.artworkSoft = s;
-      }
-    }
+    this.artworkSrc = img;
+    this.artworkSoft.clear();
     if (img) {
       const c = document.createElement('canvas');
       c.width = c.height = 512;
@@ -124,6 +106,21 @@ export class KineticRenderer {
         this.artworkPattern = this.ctx.createPattern(c, 'repeat');
       }
     }
+  }
+
+  private softFor(detail: 'dreamy' | 'soft' | 'sharp'): HTMLCanvasElement | null {
+    const px = detail === 'dreamy' ? 20 : detail === 'soft' ? 56 : 220;
+    let c = this.artworkSoft.get(px) ?? null;
+    if (!c && this.artworkSrc) {
+      c = document.createElement('canvas');
+      c.width = c.height = px;
+      const cx = c.getContext('2d');
+      if (!cx) return null;
+      cx.imageSmoothingQuality = 'high';
+      cx.drawImage(this.artworkSrc, 0, 0, px, px);
+      this.artworkSoft.set(px, c);
+    }
+    return c;
   }
 
   /** Device-pixel ratio actually used: capped by quality and by a total pixel budget. */
@@ -176,7 +173,7 @@ export class KineticRenderer {
   }
 
   private measure = (text: string, font: FontKey, sizePx: number): number => {
-    const style = this.timeline ? STYLES[this.timeline.style] : STYLES.maximalist;
+    const style = resolveStyle(this.timeline?.style ?? 'maximalist', this.options.look);
     const def = style.fonts[font];
     const key = `${font}|${Math.round(sizePx * 4)}|${text}`;
     const hit = this.widthCache.get(key);
@@ -192,6 +189,11 @@ export class KineticRenderer {
   render(tMs: number): Frame | null {
     const tl = this.timeline;
     if (!tl || !this.width) return null;
+    const lk = layoutKey(this.options.look);
+    if (lk !== this.lastLookKey) {
+      this.lastLookKey = lk;
+      this.invalidateText(); // letter spacing / casing / fonts changed: re-measure
+    }
     const frame = computeFrame(tl, tMs, {
       width: this.width,
       height: this.height,
@@ -199,11 +201,7 @@ export class KineticRenderer {
       motionScale: this.options.motionScale,
       measure: this.measure,
       layoutEpoch: this.layoutEpoch,
-      colorMode: this.options.colorMode,
-      emojis: this.options.emojis,
-      doodles: this.options.doodles,
-      artwork: this.options.artwork,
-      interlude: this.options.interlude,
+      look: this.options.look,
       density: this.density,
     });
     this.draw(frame, tl);
@@ -227,7 +225,7 @@ export class KineticRenderer {
     const ctx = this.ctx;
     const { width: W, height: H, dpr } = this;
     const prof = QUALITY_PROFILE[this.options.quality];
-    const style = STYLES[tl.style];
+    const style = resolveStyle(tl.style, this.options.look);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -265,9 +263,10 @@ export class KineticRenderer {
 
     if (tl.style === 'y2k') this.drawGrid(frame, W, H);
     this.drawArtwork(frame, W, H);
-    if (frame.overlays.halftone > 0.01 && prof.halftone && this.options.texture) this.drawHalftone(frame, tl, W, H);
+    if (frame.overlays.halftone > 0.01 && prof.halftone) this.drawHalftone(frame, tl, W, H);
     this.drawMarquee(frame, style, prof.marqueeRows, W, H);
     if (frame.interlude.amount > 0.01) this.drawInterlude(frame, W, H);
+    if (frame.transition) this.drawTransition(frame.transition, W, H);
 
     // ---- vector doodles (behind the words) ---------------------------------------------------------
     ctx.translate(W / 2, H / 2);
@@ -307,7 +306,7 @@ export class KineticRenderer {
       ctx.fillStyle = v;
       ctx.fillRect(0, 0, W, H);
     }
-    if (frame.overlays.scanlines > 0 && prof.scanlines && this.options.texture) {
+    if (frame.overlays.scanlines > 0 && prof.scanlines) {
       // one pattern fill instead of ~250 fillRect calls
       if (!this.scanPattern) {
         const c = document.createElement('canvas');
@@ -330,7 +329,50 @@ export class KineticRenderer {
       ctx.fillStyle = `rgba(255,255,255,${frame.overlays.flash})`;
       ctx.fillRect(0, 0, W, H);
     }
-    if (frame.overlays.grain > 0 && prof.grain && this.options.texture) this.drawGrain(frame, W, H);
+    if (frame.overlays.grain > 0 && prof.grain) this.drawGrain(frame, W, H);
+  }
+
+  /** One-shot effects between lines: plain shapes in the accent color, drawn behind the words. */
+  private drawTransition(t: NonNullable<Frame['transition']>, W: number, H: number) {
+    const ctx = this.ctx;
+    const { p, color, angle } = t;
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    if (t.kind === 'wipe') {
+      const e = easeInOutCubic(p);
+      const bw = W * 0.35;
+      const x = angle > 0 ? lerp(-bw * 1.4, W + bw * 0.4, e) : lerp(W + bw * 0.4, -bw * 1.4, e);
+      const lean = H * 0.22;
+      ctx.globalAlpha = 0.3 * (1 - p * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + lean, 0);
+      ctx.lineTo(x + bw + lean, 0);
+      ctx.lineTo(x + bw - lean, H);
+      ctx.lineTo(x - lean, H);
+      ctx.closePath();
+      ctx.fill();
+    } else if (t.kind === 'iris') {
+      const r = easeOutCubic(p) * Math.max(W, H) * 0.78;
+      ctx.globalAlpha = (1 - p) * 0.55;
+      ctx.lineWidth = Math.max(2, Math.min(W, H) * 0.03 * (1 - p));
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = (1 - p) * 0.1;
+      ctx.fill();
+    } else {
+      // bars: venetian blinds that slide out in sequence
+      const n = 6;
+      const bh = H / n;
+      ctx.globalAlpha = 0.28;
+      for (let i = 0; i < n; i++) {
+        const w = W * (1 - easeOutCubic(clamp(p * 1.5 - i * 0.1)));
+        if (w < 1) continue;
+        ctx.fillRect(angle > 0 ? 0 : W - w, i * bh, w, bh - 2);
+      }
+    }
+    ctx.restore();
   }
 
   /** The generative show for instrumental moments. Everything is a plain gradient / stroke / dot: cheap and deterministic. */
@@ -403,7 +445,7 @@ export class KineticRenderer {
   }
 
   // ---- marquee: one cached strip per row text, scrolled with drawImage ---------------------------------
-  private drawMarquee(frame: Frame, style: (typeof STYLES)[keyof typeof STYLES], maxRows: number, W: number, H: number) {
+  private drawMarquee(frame: Frame, style: StyleDef, maxRows: number, W: number, H: number) {
     if (!frame.marquee.length || maxRows <= 0) return;
     const ctx = this.ctx;
     const every = Math.max(1, Math.ceil(frame.marquee.length / maxRows));
@@ -445,7 +487,7 @@ export class KineticRenderer {
   private drawWord(w: DrawWord, tl: VisualTimeline, maxEcho: number) {
     const ctx = this.ctx;
     if (w.alpha <= 0.005) return;
-    const style = STYLES[tl.style];
+    const style = resolveStyle(tl.style, this.options.look);
     const def = style.fonts[w.font];
     let size = w.sizePx;
     let textWidth = this.measure(w.text, w.font, size);
@@ -514,7 +556,7 @@ export class KineticRenderer {
     const ctx = this.ctx;
     const art = this.artwork;
     const a = frame.artwork;
-    if (!art || a.alpha <= 0.01 || this.options.artwork === 'off') return;
+    if (!art || a.alpha <= 0.01 || this.options.look.artwork === 'off') return;
     const plain = this.options.artworkPolicy === 'unmodified';
     if (plain && a.mode === 'backdrop') return;
     ctx.save();
@@ -540,7 +582,7 @@ export class KineticRenderer {
       ctx.drawImage(art, -side / 2, -side / 2, side, side);
     } else {
       // background layer: the cover as a soft, blurred wash that slowly drifts (cheap: a 56px bitmap scaled up)
-      const soft = this.artworkSoft;
+      const soft = this.softFor(a.detail);
       if (!soft) {
         ctx.restore();
         return;

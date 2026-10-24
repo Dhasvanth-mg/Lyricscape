@@ -6,7 +6,8 @@
 // Encoding uses WebCodecs (via mediabunny), so it needs a Chromium-based browser (Chrome, Edge, Brave...).
 
 import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, WebMOutputFormat, getFirstEncodableVideoCodec } from 'mediabunny';
-import { KineticRenderer, type RendererOptions } from '../kinetic/render';
+import { KineticRenderer } from '../kinetic/render';
+import type { Look } from '../kinetic/look';
 import type { VisualTimeline } from '../kinetic/types';
 
 export const EXPORT_SIZES = [
@@ -22,7 +23,7 @@ export type ExportFormat = 'mp4' | 'webm';
 export type ExportQuality = 'standard' | 'high' | 'max';
 
 /** Everything the renderer needs besides the timeline: what gets drawn. */
-export type ExportContent = Pick<RendererOptions, 'colorMode' | 'emojis' | 'doodles' | 'artwork' | 'interlude' | 'texture' | 'reducedMotion'>;
+export type ExportContent = { look: Look; reducedMotion: boolean };
 
 export type ExportJob = {
   timeline: VisualTimeline;

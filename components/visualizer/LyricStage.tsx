@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
-import { Download, Eye, Maximize, Minimize, Search, Type, X } from 'lucide-react';
+import { Download, Eye, Maximize, Minimize, Search, SlidersHorizontal, Type, X } from 'lucide-react';
 import type { Track } from '@/lib/types';
 import { KineticRenderer } from '@/lib/kinetic/render';
 import { EMOTION_DEFS } from '@/lib/kinetic/emotion';
@@ -20,6 +20,7 @@ import { useLyrics } from './useLyrics';
 import { LookControls } from './LookControls';
 import { SyncStepper } from './SyncStepper';
 import { ExportDialog } from './ExportDialog';
+import { StudioDrawer } from './StudioDrawer';
 
 type Props = {
   track: Track | null;
@@ -54,6 +55,7 @@ export function LyricStage({ track, style, onStyleChange, chrome = false, onClos
   const [isFs, setIsFs] = useState(false);
   const [ready, setReady] = useState(false);
   const [exportShown, setExportShown] = useState(false);
+  const [studioShown, setStudioShown] = useState(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const barHover = useRef(false);
 
@@ -170,14 +172,9 @@ export function LyricStage({ track, style, onStyleChange, chrome = false, onClos
       motionScale: readable ? 0.35 : 1,
       quality: r.options.quality,
       artworkPolicy: 'full', // personal-use build: the cover is used freely as a backdrop for every source
-      colorMode: ui.colorMode,
-      emojis: ui.emojis,
-      doodles: ui.doodles,
-      artwork: ui.artwork,
-      interlude: ui.interlude,
-      texture: true,
+      look: ui.look,
     };
-  }, [reduced, readable, track?.provider, ready, ui.colorMode, ui.emojis, ui.doodles, ui.artwork, ui.interlude]);
+  }, [reduced, readable, track?.provider, ready, ui.look]);
 
   // quality: pinned by the user, or adapted live from real frame intervals
   useEffect(() => {
@@ -341,6 +338,9 @@ export function LyricStage({ track, style, onStyleChange, chrome = false, onClos
             ))}
           </select>
           <LookControls compact />
+          <IconButton label="Customize visuals" active={studioShown} onClick={() => setStudioShown((v) => !v)}>
+            <SlidersHorizontal size={18} />
+          </IconButton>
           <IconButton label="Export lyric video" onClick={() => setExportShown(true)} disabled={!canExport}>
             <Download size={18} />
           </IconButton>
@@ -387,15 +387,28 @@ export function LyricStage({ track, style, onStyleChange, chrome = false, onClos
         </div>
       )}
 
-      {!chrome && canExport && (
-        <button
-          onClick={() => setExportShown(true)}
-          className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-semibold text-white opacity-70 backdrop-blur transition hover:opacity-100 focus-visible:opacity-100"
-          title="Export this as a lyric video (no audio)"
-        >
-          <Download size={14} /> Export
-        </button>
+      {!chrome && track && (
+        <div className="absolute right-3 top-3 flex gap-2">
+          <button
+            onClick={() => setStudioShown((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-semibold text-white opacity-70 backdrop-blur transition hover:opacity-100 focus-visible:opacity-100"
+            title="Customize colors, fonts, transitions, effects and more"
+          >
+            <SlidersHorizontal size={14} /> Customize
+          </button>
+          {canExport && (
+            <button
+              onClick={() => setExportShown(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-semibold text-white opacity-70 backdrop-blur transition hover:opacity-100 focus-visible:opacity-100"
+              title="Export this as a lyric video (no audio)"
+            >
+              <Download size={14} /> Export
+            </button>
+          )}
+        </div>
       )}
+
+      {studioShown && <StudioDrawer onClose={() => setStudioShown(false)} hasCover={!!track?.artworkUrl} />}
 
       {exportShown && track && (
         <ExportDialog track={track} doc={lyrics.doc} baseStyle={style} albumPalette={albumPalette} cover={coverCues} onClose={() => setExportShown(false)} />

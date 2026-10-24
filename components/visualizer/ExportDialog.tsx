@@ -2,16 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Download, Film, ImageDown, Pause, Play, Wand2, X } from 'lucide-react';
+import { Download, Film, ImageDown, Pause, Play, X } from 'lucide-react';
 import type { LyricDocument, Track } from '@/lib/types';
-import { EMOTIONS, EMOTION_DEFS, type ColorMode, type EmotionId } from '@/lib/kinetic/emotion';
+import type { EmotionId } from '@/lib/kinetic/emotion';
+import { normalizeLook, type Look } from '@/lib/kinetic/look';
 import { compileForTrack, moodFor, type CoverCues } from '@/lib/kinetic/forTrack';
 import { KineticRenderer } from '@/lib/kinetic/render';
-import { STYLES } from '@/lib/kinetic/styles';
-import { STYLE_IDS, type StyleId } from '@/lib/kinetic/types';
+import type { StyleId } from '@/lib/kinetic/types';
 import { EXPORT_SIZES, downloadBlob, exportStill, exportVideo, frameCount, loadCorsImage, safeFilename, supportedFormats, webCodecsSupported, type ExportContent, type ExportFormat, type ExportJob, type ExportQuality, type ExportSizeId } from '@/lib/export/video';
 import { useUi } from '@/lib/ui-store';
 import { Button, Spinner } from '@/components/ui/bits';
+import { LookPanel } from './LookPanel';
 
 const PREFS_KEY = 'lyricscape.export.v1';
 type SavedPrefs = { size: ExportSizeId; fps: 30 | 60; format: ExportFormat; quality: ExportQuality };
@@ -47,13 +48,9 @@ export function ExportDialog({ track, doc, baseStyle, albumPalette, cover, onClo
   const [format, setFormat] = useState<ExportFormat>(saved.format);
   const [quality, setQuality] = useState<ExportQuality>(saved.quality);
   const [style, setStyle] = useState<StyleId>(baseStyle);
-  const [colorMode, setColorMode] = useState<ColorMode>(ui.colorMode);
+  // the export starts from your current look and can then be tuned independently of the live stage
+  const [look, setLook] = useState<Look>(ui.look);
   const [moodPick, setMoodPick] = useState<EmotionId | 'auto'>(ui.mood);
-  const [emojis, setEmojis] = useState(ui.emojis);
-  const [doodles, setDoodles] = useState(ui.doodles);
-  const [artwork, setArtwork] = useState<'off' | 'background'>(ui.artwork);
-  const [interlude, setInterlude] = useState(ui.interlude);
-  const [texture, setTexture] = useState(true);
   const [calm, setCalm] = useState(false);
   const durationSec = Math.max(1, Math.round((track.durationMs || 180000) / 1000));
   const [startSec, setStartSec] = useState(0);
@@ -78,7 +75,7 @@ export function ExportDialog({ track, doc, baseStyle, albumPalette, cover, onClo
   const frames = frameCount(startMs, endMs, fps);
 
   const timeline = useMemo(() => compileForTrack({ track, doc, style, albumPalette, cover, mood: moodFor(track, doc, moodPick) }), [track, doc, style, albumPalette, cover, moodPick]);
-  const content: ExportContent = useMemo(() => ({ colorMode, emojis, doodles, artwork, interlude, texture, reducedMotion: calm }), [colorMode, emojis, doodles, artwork, interlude, texture, calm]);
+  const content: ExportContent = useMemo(() => ({ look, reducedMotion: calm }), [look, calm]);
 
   // the cover must be loaded with CORS or the encoder would refuse the tainted canvas
   useEffect(() => {
@@ -239,21 +236,6 @@ export function ExportDialog({ track, doc, baseStyle, albumPalette, cover, onClo
     setStartSec(Math.max(0, Math.floor(first.startMs / 1000) - 1));
     setEndSec(Math.min(durationSec, Math.ceil(last.endMs / 1000) + 2));
   };
-  const lyricsOnly = () => {
-    setEmojis(false);
-    setDoodles(false);
-    setArtwork('off');
-    setInterlude(false);
-    setTexture(false);
-  };
-  const everything = () => {
-    setEmojis(true);
-    setDoodles(true);
-    setArtwork('background');
-    setInterlude(true);
-    setTexture(true);
-  };
-
   const supported = webCodecsSupported();
   const eta = progress?.eta ?? null;
   const pct = progress ? Math.round((progress.done / progress.total) * 100) : 0;
@@ -281,7 +263,7 @@ export function ExportDialog({ track, doc, baseStyle, albumPalette, cover, onClo
 
         <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto p-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           {/* preview */}
-          <section aria-label="Preview" className="flex flex-col gap-3">
+          <section aria-label="Preview" className="flex flex-col gap-3 md:sticky md:top-0 md:self-start">
             <div className="flex justify-center rounded-2xl border border-ink-700 bg-black/40 p-2">
               <div ref={wrapRef} className="relative max-h-[52vh] w-full overflow-hidden rounded-xl bg-ink-950" style={{ aspectRatio: `${sz.width} / ${sz.height}`, maxWidth: `min(100%, calc(52vh * ${sz.width / sz.height}))` }}>
                 <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-label="Export preview" role="img" />
@@ -319,75 +301,6 @@ export function ExportDialog({ track, doc, baseStyle, albumPalette, cover, onClo
 
           {/* settings */}
           <section aria-label="Export settings" className="flex flex-col gap-4 text-sm">
-            <fieldset className="grid gap-2">
-              <legend className="mb-1 font-mono text-[11px] tracking-wide text-ink-400 uppercase">Look</legend>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="sr-only" htmlFor="exp-style">
-                  Visual style
-                </label>
-                <select id="exp-style" value={style} onChange={(e) => setStyle(e.target.value as StyleId)} className={field} disabled={lock}>
-                  {STYLE_IDS.map((s) => (
-                    <option key={s} value={s}>
-                      {STYLES[s].label}
-                    </option>
-                  ))}
-                </select>
-                <div className="flex gap-1 rounded-full bg-ink-800/80 p-1" role="radiogroup" aria-label="Color source">
-                  {([['blend', 'Blend'], ['album', 'Album'], ['emotion', 'Mood']] as [ColorMode, string][]).map(([id, label]) => (
-                    <button key={id} role="radio" aria-checked={colorMode === id} onClick={() => setColorMode(id)} className={seg(colorMode === id)} disabled={lock}>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <label className="sr-only" htmlFor="exp-mood">
-                  Mood
-                </label>
-                <select id="exp-mood" value={moodPick} onChange={(e) => setMoodPick(e.target.value as EmotionId | 'auto')} className={field} disabled={lock}>
-                  <option value="auto">Mood: auto-detect</option>
-                  {EMOTIONS.map((e) => (
-                    <option key={e} value={e}>
-                      {EMOTION_DEFS[e].emoji} {EMOTION_DEFS[e].label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </fieldset>
-
-            <fieldset className="grid gap-2">
-              <legend className="mb-1 flex w-full items-center font-mono text-[11px] tracking-wide text-ink-400 uppercase">
-                What gets drawn
-                <span className="ml-auto flex gap-3 normal-case">
-                  <button onClick={lyricsOnly} className="underline" disabled={lock}>
-                    lyrics only
-                  </button>
-                  <button onClick={everything} className="underline" disabled={lock}>
-                    everything
-                  </button>
-                </span>
-              </legend>
-              <div className="flex flex-wrap gap-2">
-                <button aria-pressed={emojis} onClick={() => setEmojis(!emojis)} className={pill(emojis)} disabled={lock}>
-                  Emoji
-                </button>
-                <button aria-pressed={doodles} onClick={() => setDoodles(!doodles)} className={pill(doodles)} disabled={lock}>
-                  Vector doodles
-                </button>
-                <button aria-pressed={artwork === 'background'} onClick={() => setArtwork(artwork === 'off' ? 'background' : 'off')} className={pill(artwork === 'background')} disabled={lock} title={track.artworkUrl ? 'The album cover as a soft background' : 'This track has no cover'}>
-                  Album background
-                </button>
-                <button aria-pressed={interlude} onClick={() => setInterlude(!interlude)} className={pill(interlude)} disabled={lock} title="The generative show during instrumental breaks">
-                  Breaks show
-                </button>
-                <button aria-pressed={texture} onClick={() => setTexture(!texture)} className={pill(texture)} disabled={lock} title="Film grain, halftone dots and scanlines">
-                  Grain & texture
-                </button>
-                <button aria-pressed={calm} onClick={() => setCalm(!calm)} className={pill(calm)} disabled={lock} title="No shake, rotation or flashes">
-                  Calm motion
-                </button>
-              </div>
-              {track.artworkUrl && art === null && <p className="text-xs text-amber-300">The cover host does not allow reading the image, so the album background is skipped in the file.</p>}
-            </fieldset>
-
             <fieldset className="grid gap-2">
               <legend className="mb-1 font-mono text-[11px] tracking-wide text-ink-400 uppercase">Range</legend>
               <div className="flex flex-wrap items-center gap-2">
@@ -458,6 +371,29 @@ export function ExportDialog({ track, doc, baseStyle, albumPalette, cover, onClo
               </p>
             </fieldset>
 
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" aria-pressed={calm} onClick={() => setCalm(!calm)} disabled={lock} title="No shake, rotation or flashes: for people sensitive to motion" className={clsx('rounded-full border px-3 py-1.5 text-sm font-semibold transition disabled:opacity-40', calm ? 'border-signal bg-signal text-white' : 'border-ink-600 text-ink-200 hover:border-ink-400')}>
+                Calm motion
+              </button>
+              {track.artworkUrl && art === null && <span className="text-xs text-amber-300">The cover host does not allow reading the image, so the album background is skipped in the file.</span>}
+            </div>
+
+            <div className={lock ? 'pointer-events-none opacity-60' : undefined}>
+              <LookPanel
+                look={look}
+                onChange={(patch) => setLook((cur) => normalizeLook({ ...cur, ...patch }))}
+                onReplace={(l) => setLook(normalizeLook(l))}
+                style={style}
+                onStyle={setStyle}
+                mood={moodPick}
+                onMood={setMoodPick}
+                savedLooks={ui.savedLooks}
+                onSave={ui.saveLook}
+                onDelete={ui.deleteLook}
+                hasCover={!!track.artworkUrl}
+              />
+            </div>
+
             {!supported && <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">Video export needs a Chromium-based browser (Chrome, Edge or Brave). PNG frames still work here.</p>}
           </section>
         </div>
@@ -487,18 +423,6 @@ export function ExportDialog({ track, doc, baseStyle, albumPalette, cover, onClo
           <div className="flex flex-wrap items-center gap-2">
             <Button size="md" onClick={() => void runStill()} disabled={lock}>
               {busy === 'still' ? <Spinner /> : <ImageDown size={16} />} Save this frame (PNG)
-            </Button>
-            <Button
-              size="md"
-              variant="ghost"
-              onClick={() => {
-                lyricsOnly();
-                setColorMode('album');
-              }}
-              disabled={lock}
-              title="Plain lyrics on the album colors"
-            >
-              <Wand2 size={16} /> Clean preset
             </Button>
             <div className="ml-auto flex gap-2">
               {busy === 'video' ? (

@@ -38,12 +38,12 @@ describe('export content toggles reach the frame', () => {
   const mid = (gap.startMs + gap.endMs) / 2;
   it('the breaks show can be switched off', () => {
     expect(computeFrame(tl, mid, env).interlude.amount).toBeGreaterThan(0.5);
-    const off = computeFrame(tl, mid, { ...env, interlude: false });
+    const off = computeFrame(tl, mid, { ...env, look: { interlude: false } });
     expect(off.interlude.amount).toBe(0);
   });
 
   it('lyrics-only (no emoji, doodles, cover, show) draws nothing but words and the background', () => {
-    const lyricsOnly: FrameEnv = { ...env, emojis: false, doodles: false, artwork: 'off', interlude: false };
+    const lyricsOnly: FrameEnv = { ...env, look: { emojis: false, doodles: false, artwork: 'off', interlude: false } };
     for (let t = 0; t < tl.durationMs; t += 500) {
       const f = computeFrame(tl, t, lyricsOnly);
       expect(f.doodles).toHaveLength(0);

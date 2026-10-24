@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EMOTIONS, MOTIFS, type ColorMode, type EmotionId, type MotifId } from './emotion';
+import type { Look, LineTransition } from './look';
 
 export const STYLE_IDS = ['maximalist', 'editorial', 'psychedelic', 'minimal', 'y2k', 'custom'] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
@@ -10,7 +11,8 @@ export type PresetId = (typeof PRESET_IDS)[number];
 export const EFFECT_IDS = ['pop', 'slide', 'stretch', 'shake', 'mask', 'float'] as const;
 export type EffectId = (typeof EFFECT_IDS)[number];
 
-export type FontKey = 'display' | 'wide' | 'serif' | 'mono' | 'body';
+export const FONT_KEYS = ['display', 'wide', 'serif', 'mono', 'body', 'condensed', 'blocky', 'marker', 'script'] as const;
+export type FontKey = (typeof FONT_KEYS)[number];
 
 export const wordCueSchema = z.object({
   id: z.string(),
@@ -79,7 +81,7 @@ export const visualTimelineSchema = z.object({
   emotion: z.object({ overall: moodSchema, basis: z.enum(['lyrics', 'tempo', 'lyrics+tempo', 'none']) }).optional(),
   custom: z
     .object({
-      font: z.enum(['display', 'wide', 'serif', 'mono', 'body']).optional(),
+      font: z.enum(FONT_KEYS).optional(),
       intensity: z.number().min(0).max(2).optional(),
       uppercase: z.boolean().optional(),
     })
@@ -149,12 +151,14 @@ export type Frame = {
   activeWordId: string | null;
   visibleWordIds: string[];
   bg: { c0: string; c1: string; angleDeg: number; invert: boolean; pulse: number; solid: boolean; glow: { x: number; y: number; color: string; alpha: number } | null };
-  artwork: { mode: 'backdrop' | 'hero' | 'sticker'; alpha: number; scale: number; rotationDeg: number; x: number; y: number; hero: number };
+  artwork: { mode: 'backdrop' | 'hero' | 'sticker'; detail: 'dreamy' | 'soft' | 'sharp'; alpha: number; scale: number; rotationDeg: number; x: number; y: number; hero: number };
   camera: { zoom: number; rotationDeg: number; x: number; y: number };
   overlays: { grain: number; vignette: number; halftone: number; flash: number; scanlines: number };
   beat: { pulse: number; index: number; strength: number };
   marquee: MarqueeRow[];
   interlude: Interlude;
+  /** a one-shot effect between lines (wipe, iris, bars...): p runs 0..1 over its duration */
+  transition: { kind: Exclude<LineTransition, 'none' | 'zoomPunch' | 'pan' | 'tilt' | 'flash'>; p: number; color: string; angle: number } | null;
   doodles: DrawDoodle[];
   emojis: DrawEmoji[];
   /** mood of the current line and the palette actually in use (after album/mood blending) */
@@ -175,18 +179,10 @@ export type FrameEnv = {
   motionScale?: number;
   /** Bump when fonts finish loading so cached layouts are re-measured. */
   layoutEpoch?: number;
-  /** blend = album colors tinted by mood, album = cover only, emotion = mood palettes only */
-  colorMode?: ColorMode;
-  /** emoji stickers next to matching words + ambient emoji in hooks (default true) */
-  emojis?: boolean;
-  /** animated vector doodles (default true) */
-  doodles?: boolean;
-  /** off = no cover; background = the cover as a soft blurred backdrop (default) */
-  artwork?: 'off' | 'background';
+  /** every user customisation (colors, fonts, transitions, effects...). Missing fields use the defaults. */
+  look?: Partial<Look>;
   /** 0..1 visual budget from the quality level (fewer doodles/emoji when the machine struggles) */
   density?: number;
-  /** the generative show in instrumental breaks / no-lyric songs (default true) */
-  interlude?: boolean;
 };
 
 export type { ColorMode, EmotionId, MotifId };

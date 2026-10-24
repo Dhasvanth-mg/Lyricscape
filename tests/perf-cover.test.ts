@@ -30,7 +30,7 @@ describe('album art is always a background; the interlude show handles "nobody i
       expect(f.artwork.mode).toBe('backdrop');
       expect(f.artwork.alpha).toBeLessThanOrEqual(0.56);
     }
-    expect(computeFrame(tlGap, 5000, { ...env, artwork: 'off' }).artwork.alpha).toBe(0);
+    expect(computeFrame(tlGap, 5000, { ...env, look: { artwork: 'off' } }).artwork.alpha).toBe(0);
   });
 
   it('the backdrop swells (but stays a wash) when nobody is singing', () => {
@@ -92,8 +92,8 @@ describe('album art is always a background; the interlude show handles "nobody i
     const low = computeFrame(noLyrics, 20000, { ...env, density: 0.35 });
     expect(low.interlude.particles.length).toBeLessThan(full.interlude.particles.length * 0.5);
     expect(low.doodles.length).toBeLessThanOrEqual(full.doodles.length);
-    expect(computeFrame(noLyrics, 20000, { ...env, doodles: false }).doodles).toHaveLength(0);
-    expect(computeFrame(noLyrics, 20000, { ...env, emojis: false }).emojis).toHaveLength(0);
+    expect(computeFrame(noLyrics, 20000, { ...env, look: { doodles: false } }).doodles).toHaveLength(0);
+    expect(computeFrame(noLyrics, 20000, { ...env, look: { emojis: false } }).emojis).toHaveLength(0);
     const calm = computeFrame(noLyrics, 20000, { ...env, reducedMotion: true });
     expect(calm.interlude.aurora.length).toBeGreaterThan(0);
     expect(calm.interlude.rings).toHaveLength(0);
@@ -130,7 +130,7 @@ describe('visual cues from the cover', () => {
     expect(f.bg.glow).toMatchObject({ x: 0.8, y: 0.2 });
     expect(f.bg.glow!.alpha).toBeGreaterThan(0.1);
     expect(computeFrame(build(), 20000, env).bg.glow).toBeNull();
-    expect(computeFrame(build(dim), 20000, { ...env, colorMode: 'emotion' }).bg.glow).toBeNull();
+    expect(computeFrame(build(dim), 20000, { ...env, look: { colorMode: 'emotion' } }).bg.glow).toBeNull();
   });
 
   it('a bright cover gets a bright ground with dark, readable text; a dark cover keeps the dark ground', () => {
@@ -158,7 +158,7 @@ describe('visual cues from the cover', () => {
       const tl = build(cover);
       for (const colorMode of ['blend', 'album', 'emotion'] as const) {
         for (let ms = 3000; ms < 44000; ms += 3500) {
-          const f = computeFrame(tl, ms, { ...env, colorMode });
+          const f = computeFrame(tl, ms, { ...env, look: { colorMode } });
           expect(contrastRatio(f.textColor, f.bg.c0)).toBeGreaterThan(3);
           expect(contrastRatio(f.textColor, f.bg.c1)).toBeGreaterThan(3);
         }
@@ -169,9 +169,9 @@ describe('visual cues from the cover', () => {
   it('blend mode leans on the album: its first accent is closer to the cover color than to pure mood color', () => {
     const tl = build(dim);
     const ms = 20000;
-    const album = computeFrame(tl, ms, { ...env, colorMode: 'album' }).palette[0]!;
-    const blend = computeFrame(tl, ms, { ...env, colorMode: 'blend' }).palette[0]!;
-    const emo = computeFrame(tl, ms, { ...env, colorMode: 'emotion' }).palette[0]!;
+    const album = computeFrame(tl, ms, { ...env, look: { colorMode: 'album' } }).palette[0]!;
+    const blend = computeFrame(tl, ms, { ...env, look: { colorMode: 'blend' } }).palette[0]!;
+    const emo = computeFrame(tl, ms, { ...env, look: { colorMode: 'emotion' } }).palette[0]!;
     const d = (a: string, b: string) => [1, 3, 5].reduce((s, i) => s + Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)), 0);
     expect(d(blend, album)).toBeLessThan(d(blend, emo));
   });

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { DEFAULT_LOOK } from '@/lib/kinetic/look';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseLrc, fromPlainText } from '@/lib/lyrics/parse';
@@ -220,8 +221,8 @@ describe('mood in the timeline and frames', () => {
 
   it('respects the toggles and reduced motion (no doodles, no emoji)', () => {
     const ms = hookScene.startMs + 900;
-    expect(computeFrame(tl, ms, { ...env, doodles: false }).doodles).toHaveLength(0);
-    expect(computeFrame(tl, ms, { ...env, emojis: false }).emojis).toHaveLength(0);
+    expect(computeFrame(tl, ms, { ...env, look: { doodles: false } }).doodles).toHaveLength(0);
+    expect(computeFrame(tl, ms, { ...env, look: { emojis: false } }).emojis).toHaveLength(0);
     const calm = computeFrame(tl, ms, { ...env, reducedMotion: true });
     expect(calm.doodles).toHaveLength(0);
     expect(calm.emojis).toHaveLength(0);
@@ -229,9 +230,9 @@ describe('mood in the timeline and frames', () => {
 
   it('color modes: album = cover colors only, mood = mood palette only, blend = in between', () => {
     const ms = hookScene.startMs + 1200;
-    const album = computeFrame(tl, ms, { ...env, colorMode: 'album' }).palette;
-    const emo = computeFrame(tl, ms, { ...env, colorMode: 'emotion' }).palette;
-    const blend = computeFrame(tl, ms, { ...env, colorMode: 'blend' }).palette;
+    const album = computeFrame(tl, ms, { ...env, look: { colorMode: 'album' } }).palette;
+    const emo = computeFrame(tl, ms, { ...env, look: { colorMode: 'emotion' } }).palette;
+    const blend = computeFrame(tl, ms, { ...env, look: { colorMode: 'blend' } }).palette;
     expect(album).toEqual(tl.palette);
     expect(emo).toEqual([...EMOTION_DEFS[hookScene.mood!.emotion].palette]);
     expect(blend).not.toEqual(album);
@@ -244,9 +245,9 @@ describe('mood in the timeline and frames', () => {
     const m = analyzeEmotion(docMix);
     const t2 = compileTimeline(docMix, { trackId: 'mix', durationMs: 40000, palette: ['#ff2e63', '#ffd23f', '#08d9d6', '#14121f'], mood: m });
     const boundary = t2.scenes[1]!.startMs;
-    const before = computeFrame(t2, boundary - 400, { ...env, colorMode: 'emotion' }).palette[0]!;
-    const mid = computeFrame(t2, boundary + 200, { ...env, colorMode: 'emotion' }).palette[0]!;
-    const after = computeFrame(t2, boundary + 1200, { ...env, colorMode: 'emotion' }).palette[0]!;
+    const before = computeFrame(t2, boundary - 400, { ...env, look: { colorMode: 'emotion' } }).palette[0]!;
+    const mid = computeFrame(t2, boundary + 200, { ...env, look: { colorMode: 'emotion' } }).palette[0]!;
+    const after = computeFrame(t2, boundary + 1200, { ...env, look: { colorMode: 'emotion' } }).palette[0]!;
     expect(new Set([before, mid, after]).size).toBe(3);
     expect(after).toBe(EMOTION_DEFS[t2.scenes[1]!.mood!.emotion].palette[0]);
   });
@@ -256,7 +257,7 @@ describe('mood in the timeline and frames', () => {
       for (const style of ['maximalist', 'editorial', 'psychedelic', 'minimal', 'y2k'] as const) {
         const s = compileTimeline(doc, { trackId: 'rd', durationMs: t.durationMs, palette: t.palette, style, bpm: t.bpm, beatTimesMs: t.beatTimesMs, mood });
         for (let ms = 4000; ms < 40000; ms += 3000) {
-          const f = computeFrame(s, ms, { ...env, colorMode });
+          const f = computeFrame(s, ms, { ...env, look: { colorMode } });
           expect(contrastRatio(f.textColor, f.bg.c0)).toBeGreaterThan(3);
           expect(contrastRatio(f.textColor, f.bg.c1)).toBeGreaterThan(3);
         }
@@ -288,11 +289,13 @@ describe('sync delay preference', () => {
   it('persists across reloads and keeps the shared/per-track choice', async () => {
     const { useUi } = await import('@/lib/ui-store');
     useUi.getState().setSyncGlobal('spotify', 420);
-    useUi.getState().set({ syncShared: false, colorMode: 'emotion', emojis: false, doodles: false, mood: 'love' });
+    useUi.getState().set({ syncShared: false, mood: 'love' });
+    useUi.getState().setLook({ colorMode: 'emotion', emojis: false, doodles: false, entrance: 'glitch' });
     // simulate a fresh page load
-    useUi.setState({ syncShared: true, syncGlobal: { spotify: 0, local: 0 }, colorMode: 'blend', emojis: true, doodles: true, mood: 'auto' });
+    useUi.setState({ syncShared: true, syncGlobal: { spotify: 0, local: 0 }, look: DEFAULT_LOOK, mood: 'auto' });
     useUi.getState().hydrate();
-    expect(useUi.getState()).toMatchObject({ syncShared: false, colorMode: 'emotion', emojis: false, doodles: false, mood: 'love' });
+    expect(useUi.getState()).toMatchObject({ syncShared: false, mood: 'love' });
+    expect(useUi.getState().look).toMatchObject({ colorMode: 'emotion', emojis: false, doodles: false, entrance: 'glitch' });
     expect(useUi.getState().syncGlobal.spotify).toBe(420);
   });
 

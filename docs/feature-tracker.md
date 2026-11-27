@@ -6,7 +6,8 @@
 - Scope change during the work: the owner asked to leave out the macOS widgets promo and the red promo reel, so two scenes were built, not four.
 - Outcome: **Grunge posters** (`poster`) and **Messages** (`messages`) Turbo scenes, in the Studio, export and the auto director (now eight scenes). Studied at 1, 4 and 10 fps plus full-size key frames; the clips' audio was analysed with our own tempo code against ffmpeg-detected cuts: the poster edits are 80 BPM and cut on sung syllables (median 40 ms from a vocal onset vs 187 ms from a beat), so words land on their own cues; the messages clip is 126 BPM, one shot, no cuts. Committed in small steps (064094b, e2b5d7b, 5a9909c, 2c9cc49, 1e7b860).
 - Verified: rendered in headless Edge on the demo song at 1280x720 and 720x1280 (intro, line starts, mid-line, line ends, a pause) and compared with the reference frames; portrait needed fixes (done). Frame cost 1.0-2.5 ms. Typecheck and lint clean; 915 tests pass including 10 new ones; 2 failures in `lyric-search` and `social` tests, in code not touched by this work and failing differently between runs (2 then 1), not investigated.
-- Not verified / remaining: export of a clip in the new styles; non-Latin lyrics in them; the owner's own look at them in the running app; the RTX 5050.
+- Export verified from the dialog (Turbo, each new style, 4-8 s of the demo): 1920x1080, 120 frames, 4.0 s, video only (no audio stream), no console errors; the frames match the stage. It showed a place caption spilling out of a short bubble, now fixed (a bubble is at least as wide as its caption).
+- Not verified / remaining: non-Latin lyrics in the new styles; the owner's own look at them in the running app; the RTX 5050.
 
 ## Future work (backlog)
 

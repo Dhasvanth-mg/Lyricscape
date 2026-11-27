@@ -92,6 +92,8 @@ function bubbleFor(h: SceneHost, i: number, t: number, kind: BubbleKind): Bubble
   const wPrev = prev ? Math.max(...prev.lineW) : wNow * 0.6;
   const words = tts.slice(0, shown).map((tt, j) => ({ tt, x: lay.x[j]!, row: lay.line[j]!, at: lands[j]! }));
   const place = kind === 'sent' ? null : placeFor(`${h.tl.trackId}|${h.tl.seed}`, i);
+  // a bubble is never narrower than its place caption (pin, gap, text)
+  const placeW = place ? h.measure(INTER(500)(34), place) / 2 + 22 : 0;
   const rows = lay.lineW.length;
   const textH = rows * LINE;
   const hh = textH + PADY * 2 + (place ? 26 : 0) + (kind === 'map' ? 92 : 0);
@@ -99,7 +101,7 @@ function bubbleFor(h: SceneHost, i: number, t: number, kind: BubbleKind): Bubble
     i,
     kind,
     words: words.map((w) => ({ ...w, at: w.at - age })),
-    w: (kind === 'map' ? Math.max(wNow, 300) : lerp(wPrev, wNow, e)) + PADX * 2,
+    w: Math.max(kind === 'map' ? Math.max(wNow, 300) : lerp(wPrev, wNow, e), placeW) + PADX * 2,
     h: hh,
     place,
     grow: easeOutExpo(clamp(age / 260)),

@@ -354,8 +354,9 @@ export function drawMessagesScene(h: SceneHost): SceneFx {
   const a = framing(Math.max(0, cur - 1));
   const b = framing(Math.max(0, cur));
   const blend = h.reduced ? 1 : easeInOut(clamp((t - startOf(cur)) / 700));
-  const baseK = Math.min(W / (SW * 1.08), H / (SH * 1.25));
-  const zoomOf = (f: ReturnType<typeof framing>) => baseK * (f.close ? 1.55 : 1.02);
+  // a tall screen is narrow: frame the screen a little tighter so the bubbles stay readable
+  const baseK = H > W ? W / (SW * 0.9) : Math.min(W / (SW * 1.08), H / (SH * 1.25));
+  const zoomOf = (f: ReturnType<typeof framing>) => baseK * (f.close ? 1.4 : 1.02);
   const anchorY = SH * 0.74;
   const newest = bubbles[0];
   const focusY = (f: ReturnType<typeof framing>) => (f.close ? anchorY - (newest ? newest.h / 2 : 30) : SH * 0.62);

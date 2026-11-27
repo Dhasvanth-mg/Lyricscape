@@ -1,5 +1,10 @@
 # Feature tracker
 
+## Commit and launch request (2026-11-27)
+
+- Start: inspect recent changes, commit any intended project changes using the owner's identity, and launch at http://127.0.0.1:3000. Do not push. Verify server availability and report the actual commit state.
+- Outcome: code changes were already committed on `variety-and-search`, latest implementation commit `6e1bf81`. Only this request's tracker entry required a new commit. Left the untracked Spotify design reference and local scratch folders untouched. Launched with `pnpm go`, which opened the browser. Both `/` and `/api/health` returned HTTP 200 at http://127.0.0.1:3000. Server remains running as requested. Startup reported a Next.js security upgrade warning; no dependency changes were made. No source changes or new visual work were performed, so typecheck, lint and unit tests were not rerun. No push was requested or performed.
+
 ## Six new reference videos -> new Turbo scenes (2026-11-27)
 
 - Start: owner sent six reference videos to use. First look: three are the same "Earrings" lyric edit (giant distressed type over warm grainy grounds, motion blur, zoom cuts) with different artists' character art laid on top; one shows lyrics as iMessage bubbles on a laptop in a dark room; one is a macOS widgets promo (big rounded headers, glossy widgets, giant 3D gradient clock digits on a striped wallpaper); one is a red promo reel (serif headline with an italic key word, dark dashboard panels with gauges, captions with the key word in red, a pixel-art character). Scope: study each frame by frame, then build each distinct style as a new Turbo scene (four: big grunge type, messages, widgets, promo), added to the registry, the Studio, export and the auto director; tests for the pure parts; docs. Not copied: the artists' characters and drawings, the creators' handles and watermarks, app brand names and logos. Acceptance: each scene matches its reference's layout, type, colour, motion and pacing on real lyrics at 1280x720 and 720x1280, falls back sensibly with no line, costs a few ms per frame, and passes typecheck, lint and tests. Status: built; first pass verified.

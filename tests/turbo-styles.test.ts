@@ -35,7 +35,7 @@ describe('turbo styles', () => {
       expect(t.layout).toEqual(look.layout);
       expect(t.motion.intensity).toBeLessThanOrEqual(2);
     }
-    expect(keys.size).toBe(6);
+    expect(keys.size).toBe(8);
   });
 
   it('the stage plan stays in range for every mood', () => {

@@ -47,7 +47,8 @@ function plansFor(h: SceneHost, i: number): Poster[] {
   return p;
 }
 
-const upper = (s: string) => s.toLocaleUpperCase();
+/** capitals, without the commas and quotes a poster would not print (a full stop, ! and ? stay) */
+const upper = (s: string) => s.toLocaleUpperCase().replace(/^["“‘(]+|[,;:"”’)]+$/gu, '');
 
 // ---- painting (once per word and look, cached as textures) -------------------------------------------------------------------------
 
@@ -361,8 +362,8 @@ function stickerTex(h: SceneHost, artId: string, fill: string, accent: string) {
     for (let i = 0; i <= 48; i++) {
       const a = (i / 48) * Math.PI * 2;
       const k = 0.78 + 0.16 * Math.sin(a * 3 + 1.3) + 0.1 * Math.sin(a * 7 + r() * 0.3) + r() * 0.06;
-      const x = Math.cos(a) * 190 * k;
-      const y = Math.sin(a) * 178 * k;
+      const x = Math.cos(a) * 225 * k;
+      const y = Math.sin(a) * 212 * k;
       i ? c.lineTo(x, y) : c.moveTo(x, y);
     }
     c.closePath();
@@ -371,13 +372,13 @@ function stickerTex(h: SceneHost, artId: string, fill: string, accent: string) {
     // splatters
     for (let i = 0; i < 26; i++) {
       const a = r() * Math.PI * 2;
-      const d = 180 + r() * 60;
+      const d = 205 + r() * 45;
       c.beginPath();
       c.arc(Math.cos(a) * d, Math.sin(a) * d, 2 + r() * 9, 0, Math.PI * 2);
       c.fill();
     }
     c.globalAlpha = 1;
-    drawArt(c, artId, 165, { fill, stroke: '#1d0b07', lineWidth: 8, accent });
+    drawArt(c, artId, 200, { fill, stroke: '#1d0b07', lineWidth: 8, accent });
   });
 }
 
@@ -461,9 +462,9 @@ export function drawPosterScene(h: SceneHost): SceneFx {
   const firstMs = tl.scenes[0]?.startMs ?? Infinity;
 
   const drawSticker = (zoom: number, dx: number, alpha: number) => {
-    const S = (portrait ? W * 0.95 : H * 0.98) * zoom;
+    const S = (portrait ? W * 0.92 : H * 1.08) * zoom;
     const bob = h.reduced ? 0 : Math.sin(t / 1700) * 6 * k;
-    h.sprite({ tex: sticker.tex, m: translate(W * (portrait ? 0.5 : 0.56) + dx, H * (portrait ? 0.6 : 0.62) + bob), w: S, h: S, alpha, mode: 0, camera: false });
+    h.sprite({ tex: sticker.tex, m: translate(W * (portrait ? 0.5 : 0.56) + dx, H * (portrait ? 0.74 : 0.62) + bob), w: S, h: S, alpha, mode: 0, camera: false });
   };
   const leaks = (g: Ground) => {
     if (g === 'cream') return;
@@ -517,18 +518,22 @@ export function drawPosterScene(h: SceneHost): SceneFx {
   // ---- lay the rows out: fill the poster's width, stack them, overlap a little like the reference ----
   const words = line.words;
   const AW = W * (portrait ? 0.92 : 0.86);
-  const AH = H * (portrait ? 0.56 : 0.8);
-  const rows = poster.rows.map((row) => {
+  const AH = H * (portrait ? 0.58 : 0.8);
+  // a tall screen is narrow: one word to a row, so each can be big
+  const exploded = poster.rows.flatMap((row) => (row.treat === 'echo' || row.treat === 'thin' || row.words.length < 2 ? [row] : row.words.map((w) => ({ ...row, words: [w], fill: 0.94 }))));
+  const srcRows = portrait && exploded.length <= 4 ? exploded : poster.rows;
+  if (portrait) drawSticker(lerp(1, 1.03, pP), -dir * whip * W * 0.12, 0.9);
+  const rows = srcRows.map((row) => {
     const ink = INKS[row.ink];
     const texs = row.words.map((wi) => wordTex(h, words[wi]!.text, row.treat, ink));
     const space = P * (row.treat === 'echo' || row.treat === 'thin' ? 0.28 : 0.18);
     const natural = texs.reduce((a, x) => a + x.tw, 0) + space * (texs.length - 1);
     let s = (row.fill * AW) / Math.max(1, natural);
-    s = Math.min(s, (AH / poster.rows.length) * (row.treat === 'thin' ? 0.55 : 1.18) / (P * row.tall));
+    s = Math.min(s, (AH / srcRows.length) * (row.treat === 'thin' ? 0.55 : portrait ? 1.6 : 1.3) / (P * row.tall));
     return { row, texs, space, natural, s, hgt: P * s * row.tall * 0.86 };
   });
   const totalH = rows.reduce((a, r) => a + r.hgt, 0);
-  let y = H * (portrait ? 0.4 : 0.5) - totalH / 2;
+  let y = H * (portrait ? 0.36 : 0.5) - totalH / 2;
   let lastLand = 0;
   let doodleAt: { x: number; y: number; s: number } | null = null;
   for (const R of rows) {
@@ -595,7 +600,7 @@ export function drawPosterScene(h: SceneHost): SceneFx {
     h.sprite({ tex: dt.tex, m: mul(cam, mul(translate(d.x + dx, d.y - S * 0.15), rotate(poster.doodle === 'heart' ? 0.12 : -0.08))), w: S, h: S, alpha: e, mode: 0, camera: false });
   }
   // the illustration over the words, see-through as in the reference
-  drawSticker(lerp(1, 1.03, pP), -dir * whip * W * 0.12, ground === 'cream' ? 0.78 : 0.72);
+  if (!portrait) drawSticker(lerp(1, 1.03, pP), -dir * whip * W * 0.12, ground === 'cream' ? 0.78 : 0.72);
 
   fx.mblur = [dir * 0.065 * whip, 0];
   if (ground === 'cream') {

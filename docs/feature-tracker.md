@@ -1,5 +1,9 @@
 # Feature tracker
 
+## Six new reference videos -> new Turbo scenes (2026-11-27)
+
+- Start: owner sent six reference videos to use. First look: three are the same "Earrings" lyric edit (giant distressed type over warm grainy grounds, motion blur, zoom cuts) with different artists' character art laid on top; one shows lyrics as iMessage bubbles on a laptop in a dark room; one is a macOS widgets promo (big rounded headers, glossy widgets, giant 3D gradient clock digits on a striped wallpaper); one is a red promo reel (serif headline with an italic key word, dark dashboard panels with gauges, captions with the key word in red, a pixel-art character). Scope: study each frame by frame, then build each distinct style as a new Turbo scene (four: big grunge type, messages, widgets, promo), added to the registry, the Studio, export and the auto director; tests for the pure parts; docs. Not copied: the artists' characters and drawings, the creators' handles and watermarks, app brand names and logos. Acceptance: each scene matches its reference's layout, type, colour, motion and pacing on real lyrics at 1280x720 and 720x1280, falls back sensibly with no line, costs a few ms per frame, and passes typecheck, lint and tests. Status: in progress.
+
 ## Future work (backlog)
 
 Ideas the owner has asked to keep for later. Not started; nothing here is built.

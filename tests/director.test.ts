@@ -33,15 +33,15 @@ describe('auto director', () => {
     expect(new Set(styles).size).toBe(styles.length); // four sections, four different scenes
     for (let i = 1; i < plan.cuts.length; i++) expect(plan.cuts[i]!.atMs - plan.cuts[i - 1]!.atMs).toBeGreaterThanOrEqual(MIN_SECTION_MS);
   });
-  it('goes through all six scenes before repeating, never the same twice running, in a per-song order', () => {
+  it('goes through all eight scenes before repeating, never the same twice running, in a per-song order', () => {
     const o = sceneOrder('sketch', 'song-a|1', 18);
     expect(o[0]).toBe('sketch');
-    expect(new Set(o.slice(0, 6)).size).toBe(6);
+    expect(new Set(o.slice(0, 8)).size).toBe(8);
     for (let i = 1; i < o.length; i++) expect(o[i]).not.toBe(o[i - 1]);
     expect(sceneOrder('sketch', 'song-a|1', 18)).toEqual(o);
     const firsts = new Set(Array.from({ length: 30 }, (_, i) => sceneOrder('sketch', `s${i}|0`, 2)[1]));
     expect(firsts.size).toBeGreaterThan(3);
-    expect(TURBO_STYLE_IDS.length).toBe(6);
+    expect(TURBO_STYLE_IDS.length).toBe(8);
   });
   it('lands cuts on the nearest beat', () => {
     const beats = Array.from({ length: 200 }, (_, i) => 130 + i * 500);

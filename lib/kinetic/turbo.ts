@@ -1,5 +1,5 @@
-// What Turbo changes about a song's Look, and the six Turbo styles. It never replaces the art direction's timing or readability:
-// it turns its own dials up. The default style (liquid light) is the direction itself at full intensity. The other five are
+// What Turbo changes about a song's Look, and the eight Turbo styles. It never replaces the art direction's timing or readability:
+// it turns its own dials up. The default style (liquid light) is the direction itself at full intensity. The other seven are
 // reference scenes (lib/kinetic/gl/scenes): each draws its own whole picture, modelled on one reference clip.
 
 import type { Look } from './look';
@@ -7,7 +7,7 @@ import type { Look } from './look';
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 // ---- styles ---------------------------------------------------------------------------------------------------------------------
-export const TURBO_STYLE_IDS = ['liquid', 'terminal', 'sketch', 'nebula', 'acid', 'ascii'] as const;
+export const TURBO_STYLE_IDS = ['liquid', 'terminal', 'sketch', 'nebula', 'acid', 'ascii', 'poster', 'messages'] as const;
 export type TurboStyleId = (typeof TURBO_STYLE_IDS)[number];
 export const isTurboStyle = (v: unknown): v is TurboStyleId => (TURBO_STYLE_IDS as readonly unknown[]).includes(v);
 /** every style except the default liquid light is a reference scene that draws its own picture */
@@ -19,6 +19,8 @@ export const TURBO_STYLES: Record<TurboStyleId, { label: string; tagline: string
   sketch: { label: 'Sketch cards', tagline: 'Every line becomes a hand-lettered, dithered poster card with colour highlights and a little drawing.' },
   nebula: { label: 'Lyrics app', tagline: 'Apple-style rolling lyrics: big rounded words stacked over a colour mesh or a nebula with racing neon streaks, a chip on the key word.' },
   acid: { label: 'Acid grain', tagline: 'Roaring colour blobs with heavy grain, looping hand-drawn eyeballs with split-colour outlines, the line as a yellow subtitle.' },
+  poster: { label: 'Grunge posters', tagline: 'Giant distressed words slam in on each syllable and pile into posters (brush, cut-out, ransom, 3D block, marquee) on wine, cream and rust grounds, an illustration in the middle.' },
+  messages: { label: 'Messages', tagline: 'Each line arrives as a chat bubble on a laptop in a dark room, word by word, grey on the left, blue on the right, now and then a map card.' },
   ascii: { label: 'ASCII eye', tagline: 'A living eye drawn in characters: it looks around, blinks, then crumbles into a ringed planet; the lyrics are typed on the screen.' },
 };
 

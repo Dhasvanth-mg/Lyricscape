@@ -108,49 +108,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {bare ? (
         <main id="main">{children}</main>
       ) : (
-        <div className="min-h-dvh bg-ink-950">
-          {/* desktop sidebar */}
-          <aside className="panel fixed top-[var(--gutter)] bottom-[calc(var(--player-h)+var(--gutter))] left-[var(--gutter)] z-30 hidden w-[var(--sidebar-w)] flex-col px-3 pt-5 pb-4 md:flex">
-            <Link href="/" className="mb-6 block px-3">
-              <span className="font-display text-[28px] leading-none tracking-wide uppercase">
-                Lyric<span className="text-signal">scape</span>
-              </span>
-            </Link>
-            <nav aria-label="Primary" className="flex flex-1 flex-col gap-0.5">
-              {NAV.map(({ href, label, icon: Icon }) => {
-                const active = pathname === href || pathname.startsWith(href + '/');
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    aria-current={active ? 'page' : undefined}
-                    className={clsx(
-                      'flex items-center gap-4 rounded-md px-3 py-2.5 text-[15px] font-bold transition-colors',
-                      active ? 'bg-ink-850 text-bone' : 'text-ink-300 hover:text-bone',
-                    )}
-                  >
-                    <Icon size={22} strokeWidth={active ? 2.4 : 2} className={active ? 'text-signal' : ''} />
-                    {label}
-                  </Link>
-                );
-              })}
-            </nav>
-            <Link
-              href="/settings"
-              className={clsx(
-                'flex items-center gap-4 rounded-md px-3 py-2.5 text-[15px] font-bold transition-colors',
-                pathname.startsWith('/settings') ? 'bg-ink-850 text-bone' : 'text-ink-300 hover:text-bone',
-              )}
-            >
-              <Settings size={22} /> Settings
-            </Link>
-          </aside>
+        <div className="min-h-dvh">
+          <header className="fixed inset-x-0 top-0 z-40 h-[var(--top-h)] border-b border-line bg-ink-950 px-4 sm:px-6">
+            <div className="mx-auto flex h-full max-w-[1320px] items-stretch gap-8">
+              <Link href="/" className="flex items-center text-[15px] font-bold tracking-[-0.01em]">
+                Lyricscape
+              </Link>
+              <nav aria-label="Primary" className="hidden items-stretch gap-6 md:flex">
+                {NAV.map(({ href, label }) => {
+                  const active = pathname === href || pathname.startsWith(href + '/');
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      aria-current={active ? 'page' : undefined}
+                      className={clsx(
+                        '-mb-px flex items-center border-b-2 text-[13px] font-medium transition-colors duration-150',
+                        active ? 'border-signal text-bone' : 'border-transparent text-ink-400 hover:text-bone',
+                      )}
+                    >
+                      {label}
+                    </Link>
+                  );
+                })}
+              </nav>
+              <Link
+                href="/settings"
+                aria-current={pathname.startsWith('/settings') ? 'page' : undefined}
+                className={clsx(
+                  '-mb-px ml-auto flex items-center gap-2 border-b-2 text-[13px] font-medium transition-colors duration-150',
+                  pathname.startsWith('/settings') ? 'border-signal text-bone' : 'border-transparent text-ink-400 hover:text-bone',
+                )}
+              >
+                <Settings size={16} /> <span className="hidden sm:inline">Settings</span>
+              </Link>
+            </div>
+          </header>
 
           <main
             id="main"
-            className="bg-ink-900 px-4 pt-6 pb-[calc(var(--player-h)+var(--nav-h)+32px)] sm:px-6 md:mt-[var(--gutter)] md:mr-[var(--gutter)] md:mb-[calc(var(--player-h)+var(--gutter))] md:ml-[calc(var(--sidebar-w)+var(--gutter)*2)] md:min-h-[calc(100dvh-var(--player-h)-var(--gutter)*2)] md:rounded-xl md:bg-[linear-gradient(to_bottom,var(--color-ink-850),var(--color-ink-900)_280px)] md:px-8 md:pt-8 md:pb-12"
+            className="px-4 pt-[calc(var(--top-h)+28px)] pb-[calc(var(--player-h)+var(--nav-h)+32px)] sm:px-6 md:pb-[calc(var(--player-h)+48px)]"
           >
-            <div className="mx-auto max-w-[1200px]">{children}</div>
+            <div className="mx-auto max-w-[1320px]">{children}</div>
           </main>
 
           <MiniPlayer />
@@ -159,26 +158,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* mobile bottom nav */}
           <nav
             aria-label="Primary mobile"
-            className="fixed inset-x-0 bottom-0 z-40 flex h-[var(--nav-h)] items-center justify-around bg-gradient-to-t from-ink-950 via-ink-950/95 to-ink-950/80 backdrop-blur md:hidden"
+            className="fixed inset-x-0 bottom-0 z-40 grid h-[var(--nav-h)] grid-cols-6 border-t border-line bg-ink-950 md:hidden"
           >
-            {NAV.slice(0, 5).map(({ href, label, icon: Icon }) => {
+            {NAV.map(({ href, label, icon: Icon }) => {
               const active = pathname === href || pathname.startsWith(href + '/');
               return (
                 <Link
                   key={href}
                   href={href}
                   aria-current={active ? 'page' : undefined}
-                  className={clsx('flex flex-col items-center gap-1 px-2 text-[11px] font-semibold', active ? 'text-bone' : 'text-ink-300')}
+                  className={clsx(
+                    '-mt-px flex flex-col items-center justify-center gap-1 border-t-2 text-[10px] font-medium',
+                    active ? 'border-signal text-bone' : 'border-transparent text-ink-400',
+                  )}
                 >
-                  <Icon size={22} className={active ? 'text-signal' : ''} />
+                  <Icon size={18} />
                   {label}
                 </Link>
               );
             })}
-            <Link href="/settings" aria-label="Settings" className={clsx('flex flex-col items-center gap-1 px-2 text-[11px] font-semibold', pathname.startsWith('/settings') ? 'text-bone' : 'text-ink-300')}>
-              <Settings size={22} />
-              More
-            </Link>
           </nav>
 
           <QueueDrawer />
@@ -191,10 +189,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {notice && (
         <div
           role="status"
-          className="fixed bottom-[calc(var(--player-h)+var(--nav-h)+16px)] left-1/2 z-[120] flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-lg bg-bone py-2 pr-2 pl-4 text-sm font-semibold text-ink-950 shadow-menu animate-rise md:bottom-[calc(var(--player-h)+24px)]"
+          className="fixed top-[calc(var(--top-h)+12px)] left-1/2 z-[120] flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded border border-ink-600 bg-ink-850 py-1.5 pr-1.5 pl-4 text-[13px] shadow-[0_2px_8px_rgba(0,0,0,0.3)] animate-rise"
         >
           <span>{notice}</span>
-          <button onClick={() => player.dismissNotice()} aria-label="Dismiss" className="rounded-full p-1.5 text-ink-500 hover:bg-black/10 hover:text-ink-950">
+          <button onClick={() => player.dismissNotice()} aria-label="Dismiss" className="rounded p-1.5 text-ink-300 hover:bg-ink-700">
             <X size={14} />
           </button>
         </div>

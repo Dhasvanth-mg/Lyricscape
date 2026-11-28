@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Mic2, Play } from 'lucide-react';
+import { ArrowUpRight, Mic2, Play } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Track } from '@/lib/types';
 import { loadDemoCatalog } from '@/lib/player/providers';
@@ -9,21 +9,19 @@ import { player, usePlayer } from '@/lib/player/controller';
 import { useUi } from '@/lib/ui-store';
 import { listLocalTracks, listLyricsIds, listPlaylists, type StoredPlaylist } from '@/lib/library/db';
 import { clearHistory, HISTORY_EVENT, loadHistory } from '@/lib/library/history';
-import { quickPicks, recommend, type PlayRecord } from '@/lib/library/recommend';
+import { recommend, type PlayRecord } from '@/lib/library/recommend';
 import { getSavedTracks } from '@/lib/spotify/library';
 import { Cover } from '@/components/ui/Cover';
-import { Button, Chip } from '@/components/ui/bits';
-import { QuickTile, Shelf, TrackCard } from '@/components/home/cards';
+import { TrackRow } from '@/components/player/TrackRow';
+import { Button, SectionTitle, buttonClass } from '@/components/ui/bits';
 
-const FEATURES = [
-  { href: '/visuals', title: 'Kinetic lyrics', body: 'Words pop, stretch, split and explode in time with the song. Pick a style, edit the timing, go fullscreen.', accent: 'bg-signal' },
-  { href: '/map', title: 'Music map', body: 'Opt-in, approximate places tied to the songs you were listening to. Private by default; delete anytime.', accent: 'bg-aqua' },
-  { href: '/parties', title: 'Parties', body: 'Share a link or QR. Guests add songs and photos from their phones; the big screen shows it live.', accent: 'bg-sun' },
+const PLACES = [
+  { href: '/visuals', title: 'Visuals', body: 'Pick a lyric style, edit the timing, export a video.' },
+  { href: '/map', title: 'Map', body: 'Opt-in, approximate places tied to what you were playing.' },
+  { href: '/parties', title: 'Parties', body: 'Guests add songs and photos from their phones; the big screen shows it live.' },
 ] as const;
 
 const LIBRARY_EVENTS = [HISTORY_EVENT, 'lyricscape:playlists', 'lyricscape:lyrics'];
-
-const greetingFor = (hour: number) => (hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
 
 const ago = (ms: number) => {
   const m = Math.round(ms / 60000);
@@ -35,14 +33,11 @@ const ago = (ms: number) => {
   return d === 1 ? 'yesterday' : `${d} days ago`;
 };
 
-type HomeData = { now: number; greeting: string; demo: Track[]; files: Track[]; playlists: StoredPlaylist[]; spotify: Track[]; history: PlayRecord[]; withLyrics: Set<string> };
-
-const outlineLink = 'inline-flex items-center gap-2 rounded-full border border-ink-400 font-bold text-bone transition hover:scale-[1.04] hover:border-bone';
+type HomeData = { now: number; demo: Track[]; files: Track[]; playlists: StoredPlaylist[]; spotify: Track[]; history: PlayRecord[]; withLyrics: Set<string> };
 
 export default function Home() {
   const spotify = usePlayer((s) => s.spotify);
   const track = usePlayer((s) => s.track);
-  const status = usePlayer((s) => s.status);
   const openStage = useUi((s) => s.openStage);
   const [data, setData] = useState<HomeData | null>(null);
 
@@ -57,7 +52,7 @@ export default function Home() {
       spotify.connected ? safe(getSavedTracks(0).then((p) => p.items), []) : Promise.resolve([] as Track[]),
     ]);
     const now = Date.now();
-    setData({ now, greeting: greetingFor(new Date(now).getHours()), demo, files, playlists, spotify: saved, history, withLyrics: new Set(lyricIds) });
+    setData({ now, demo, files, playlists, spotify: saved, history, withLyrics: new Set(lyricIds) });
   }, [spotify.connected]);
 
   useEffect(() => {
@@ -77,149 +72,132 @@ export default function Home() {
     const history = data.history.map((r) => ({ ...r, track: byId.get(r.track.id) ?? r.track }));
     return {
       history,
-      picks: quickPicks(history, pool, data.now),
       recs: recommend(pool, history, { now: data.now, withLyrics: data.withLyrics, limit: 11 }),
     };
   }, [data]);
 
-  const playingId = status === 'playing' || status === 'buffering' ? track?.id : undefined;
-  const play = (list: Track[], i: number) => {
-    if (list[i]?.id === track?.id) return void player.toggle();
-    void player.playQueue(list, i);
-  };
   const demo = data?.demo ?? [];
-  // The song on now has its own card above; recommend something else.
-  const recs = view?.recs.filter((r) => r.track.id !== track?.id) ?? [];
+  // The song on now is shown on the left; recommend something else.
+  const recs = view?.recs.filter((r) => r.track.id !== track?.id).slice(0, 6) ?? [];
+  const recent = view?.history.slice(0, 6) ?? [];
 
   return (
-    <div>
-      <section className="mb-8">
-        <h1 className="mb-4 min-h-9 text-3xl font-bold tracking-tight">{data?.greeting}</h1>
-        {view && view.picks.length > 0 && (
-          <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            {view.picks.map((t, i) => (
-              <li key={t.id}>
-                <QuickTile track={t} playing={playingId === t.id} onPlay={() => play(view.picks, i)} />
+    <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <section aria-label="Now playing">
+        <Cover track={track ?? demo[0] ?? null} rounded="rounded-[4px]" className={track ? 'aspect-square w-full max-w-[520px]' : 'aspect-square w-full max-w-[520px] opacity-40 grayscale max-lg:hidden'} />
+        <div className="mt-5">
+          {track ? (
+            <>
+              <p className="text-[12px] text-ink-400">Now playing</p>
+              <h1 className="mt-1 text-[32px] leading-tight font-semibold tracking-[-0.02em]">{track.title}</h1>
+              <p className="text-[15px] text-ink-300">{track.artists.join(', ')}</p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.02em]">Nothing playing</h1>
+              <p className="text-[15px] text-ink-300">Play a song, or leave Spotify running, and the lyrics move with it.</p>
+            </>
+          )}
+        </div>
+        <div className="mt-5 flex flex-wrap gap-2">
+          {track ? (
+            <Button variant="primary" size="lg" onClick={openStage}>
+              <Mic2 size={16} /> Open lyrics
+            </Button>
+          ) : (
+            <Button variant="primary" size="lg" onClick={() => demo.length && void player.playQueue(demo, 0)} disabled={!demo.length}>
+              <Play size={16} fill="currentColor" /> Play the demo songs
+            </Button>
+          )}
+          {!spotify.connected && (
+            <Link href="/settings#spotify" className={buttonClass('outline', 'lg')}>
+              Connect Spotify
+            </Link>
+          )}
+        </div>
+      </section>
+
+      <div className="min-w-0">
+        {recs.length > 0 && (
+          <section className="mb-10">
+            <SectionTitle className="mb-2">Picked for you</SectionTitle>
+            <ul className="border-t border-line">
+              {recs.map((r, i, all) => (
+                <TrackRow key={r.track.id} track={r.track} context={all.map((x) => x.track)} extra={<span className="hidden max-w-[180px] truncate text-[12px] text-ink-400 md:block">{r.reason}</span>} />
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {data && recent.length > 0 && (
+          <section className="mb-10">
+            <div className="mb-2 flex items-baseline justify-between">
+              <SectionTitle className="mb-0">Recently played</SectionTitle>
+              <button onClick={() => void clearHistory()} className="text-[12px] text-ink-400 hover:text-bone">
+                Clear history
+              </button>
+            </div>
+            <ul className="border-t border-line">
+              {recent.map((r, i, all) => (
+                <TrackRow
+                  key={r.track.id}
+                  track={r.track}
+                  context={all.map((x) => x.track)}
+                  extra={<span className="hidden text-[12px] text-ink-400 tabular-nums md:block">{`${r.plays} ${r.plays === 1 ? 'play' : 'plays'} · ${ago(data.now - r.lastPlayedAt)}`}</span>}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="mb-10">
+          <div className="mb-2 flex items-baseline justify-between">
+            <SectionTitle className="mb-0">Demo songs</SectionTitle>
+            <Link href="/listen" className="text-[12px] text-ink-400 hover:text-bone">
+              All music
+            </Link>
+          </div>
+          <ul className="border-t border-line">
+            {demo.map((t, i) => (
+              <TrackRow key={t.id} track={t} context={demo} index={i} />
+            ))}
+          </ul>
+        </section>
+
+        <section className="mb-10">
+          <SectionTitle className="mb-2">Sources</SectionTitle>
+          <dl className="border-t border-line text-[13px]">
+            <div className="flex h-11 items-center gap-4 border-b border-line px-2">
+              <dt className="w-24 text-ink-400">Spotify</dt>
+              <dd className="flex-1">{spotify.connected ? 'Connected' : 'Not connected'}</dd>
+              <dd>
+                <Link href="/settings#spotify" className="text-ink-400 hover:text-bone">
+                  {spotify.connected ? 'Manage' : 'Connect'}
+                </Link>
+              </dd>
+            </div>
+            <div className="flex h-11 items-center gap-4 border-b border-line px-2">
+              <dt className="w-24 text-ink-400">Storage</dt>
+              <dd className="flex-1">This computer only, no cloud</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section>
+          <SectionTitle className="mb-2">Go to</SectionTitle>
+          <ul className="border-t border-line">
+            {PLACES.map((p) => (
+              <li key={p.href}>
+                <Link href={p.href} className="group flex h-14 items-center gap-4 border-b border-line px-2 transition-colors duration-150 hover:bg-ink-900">
+                  <span className="w-24 text-[13px] font-semibold">{p.title}</span>
+                  <span className="flex-1 truncate text-[13px] text-ink-400">{p.body}</span>
+                  <ArrowUpRight size={15} className="text-ink-500 group-hover:text-bone" />
+                </Link>
               </li>
             ))}
           </ul>
-        )}
-      </section>
-
-      {track ? (
-        <section className="mb-10 flex flex-col gap-5 overflow-hidden rounded-xl bg-[linear-gradient(120deg,var(--color-signal-dim),var(--color-ink-850)_70%)] p-5 sm:flex-row sm:items-end sm:p-6">
-          <Cover track={track} rounded="rounded-md" className="aspect-square w-32 shrink-0 shadow-float sm:w-40" />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold">{playingId ? 'Now playing' : 'Paused'}</p>
-            <p className="truncate text-3xl font-extrabold tracking-tight sm:text-5xl">{track.title}</p>
-            <p className="mt-1 truncate text-sm text-ink-200">{track.artists.join(', ')}</p>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <Button variant="primary" onClick={openStage}>
-                <Mic2 size={16} /> Open the lyrics stage
-              </Button>
-              <Link href="/listen/now-playing" className={`${outlineLink} h-10 px-6 text-sm`}>
-                Song details
-              </Link>
-            </div>
-          </div>
         </section>
-      ) : (
-        <section className="mb-10 overflow-hidden rounded-xl bg-[linear-gradient(120deg,var(--color-signal-dim),var(--color-ink-850)_70%)] p-6 sm:p-10">
-          <p className="mb-2 text-sm font-semibold">Lyrics, alive</p>
-          <h2 className="max-w-3xl text-4xl leading-[1.05] font-extrabold tracking-tighter sm:text-6xl">Put the words on the beat</h2>
-          <p className="mt-4 max-w-xl text-base text-ink-200">Play a song, or just leave Spotify running, and watch the lyrics turn into motion. Built to chill with.</p>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Button variant="primary" size="lg" onClick={() => demo.length && void player.playQueue(demo, 0)} disabled={!demo.length}>
-              <Play size={18} fill="currentColor" /> Try the demo songs
-            </Button>
-            {!spotify.connected && (
-              <Link href="/settings#spotify" className={`${outlineLink} h-12 px-8 text-base`}>
-                Connect Spotify <ArrowRight size={18} />
-              </Link>
-            )}
-          </div>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Chip tone={spotify.connected ? 'spotify' : 'default'}>{spotify.connected ? 'Spotify connected' : 'Spotify: not connected'}</Chip>
-            <Chip>Runs locally · no cloud</Chip>
-          </div>
-        </section>
-      )}
-
-      {view && recs.length > 0 && (
-        <Shelf
-          title="Recommended for you"
-          note={view.history.length ? 'From songs you can play here, matched to what you played on this device.' : 'Play a few songs and these picks will follow your taste.'}
-        >
-          {recs.map((r, i, all) => (
-            <li key={r.track.id} className="snap-start">
-              <TrackCard track={r.track} caption={r.reason} playing={playingId === r.track.id} onPlay={() => play(all.map((x) => x.track), i)} />
-            </li>
-          ))}
-        </Shelf>
-      )}
-
-      {view && data && view.history.length > 0 && (
-        <Shelf
-          title="Jump back in"
-          action={
-            <button onClick={() => void clearHistory()} className="text-sm font-bold text-ink-300 hover:text-bone hover:underline">
-              Clear history
-            </button>
-          }
-        >
-          {view.history.slice(0, 10).map((r, i, all) => (
-            <li key={r.track.id} className="snap-start">
-              <TrackCard
-                track={r.track}
-                caption={`${r.track.artists[0] ?? 'Unknown artist'} · ${r.plays} ${r.plays === 1 ? 'play' : 'plays'} · ${ago(data.now - r.lastPlayedAt)}`}
-                playing={playingId === r.track.id}
-                onPlay={() => play(all.map((x) => x.track), i)}
-              />
-            </li>
-          ))}
-        </Shelf>
-      )}
-
-      {data && data.playlists.some((p) => p.tracks.length) && (
-        <Shelf
-          title="Your playlists"
-          action={
-            <Link href="/library" className="text-sm font-bold text-ink-300 hover:text-bone hover:underline">
-              Show all
-            </Link>
-          }
-        >
-          {data.playlists
-            .filter((p) => p.tracks.length)
-            .slice(0, 10)
-            .map((p) => (
-              <li key={p.id} className="snap-start">
-                <TrackCard
-                  track={{ ...p.tracks[0]!, title: p.title }}
-                  caption={`Playlist · ${p.tracks.length} ${p.tracks.length === 1 ? 'song' : 'songs'}`}
-                  playing={false}
-                  onPlay={() => void player.playQueue(p.tracks, 0)}
-                />
-              </li>
-            ))}
-        </Shelf>
-      )}
-
-      <section>
-        <h2 className="mb-3 text-2xl font-bold tracking-tight">Explore Lyricscape</h2>
-        <div className="grid gap-3 md:grid-cols-3">
-          {FEATURES.map((f) => (
-            <Link key={f.href} href={f.href} className="group flex flex-col rounded-lg bg-ink-850 p-5 transition-colors hover:bg-ink-800">
-              <span className={`mb-4 block h-1 w-8 rounded-full ${f.accent}`} />
-              <h3 className="mb-1 text-lg font-bold tracking-tight">{f.title}</h3>
-              <p className="text-sm text-ink-300">{f.body}</p>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-bone group-hover:underline">
-                Open <ArrowRight size={14} />
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
+      </div>
     </div>
   );
 }

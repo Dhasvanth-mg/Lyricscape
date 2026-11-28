@@ -82,9 +82,9 @@ export function LyricCollection() {
   return <section aria-labelledby="lyric-collection-title" className="mb-10">
     <h2 id="lyric-collection-title" className="mb-3 font-display text-3xl tracking-wide uppercase">Lyric search &amp; saved lines</h2>
     <p className="mb-4 text-sm text-ink-300">Search lyrics from songs already in your song index. Saved lines stay on this computer. Spotify playback needs a connected Premium account.</p>
-    {available === false ? <p role="status" className="text-sm text-ink-300">The song index is unavailable. Restart Lyricscape with Node 22.5 or newer to search and save lines.</p> : <>
+    {available === false ? <p role="status" className="text-sm text-ink-300">The song index is unavailable. Restart whohasaux with Node 22.5 or newer to search and save lines.</p> : <>
       <label htmlFor="lyric-search" className="mb-2 block text-sm">Find a lyric</label>
-      <input id="lyric-search" type="search" maxLength={200} value={query} onChange={e => setQuery(e.target.value)} placeholder="Words you remember" className="h-11 w-full rounded-lg border border-ink-600 bg-ink-850 px-3 text-sm outline-none focus:border-aqua" />
+      <input id="lyric-search" type="search" maxLength={200} value={query} onChange={e => setQuery(e.target.value)} placeholder="Words you remember" className="h-11 w-full rounded-lg border border-ink-600 bg-ink-850 px-3 text-sm outline-none focus:border-ok" />
       <div aria-live="polite" className="mt-3 text-sm text-ink-300">{searching ? 'Searching lyrics…' : query.trim() && !searchError ? `${hits.length}${hits.length === 60 ? '+' : ''} matching lines` : null}</div>
       {searchError && <p role="alert" className="mt-3 text-sm text-red-300">{searchError}</p>}
       <ul aria-label="Lyric search results">{hits.map(line => row(line, saved.find(s => s.key === line.key && s.idx === line.idx && s.text === line.text)))}</ul>

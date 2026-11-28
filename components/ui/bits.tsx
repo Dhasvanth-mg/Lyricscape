@@ -53,7 +53,7 @@ export function Chip({ children, tone = 'default', className }: { children: Reac
       className={clsx(
         'inline-flex items-center gap-1 rounded-[3px] border px-1.5 text-[11px] leading-[18px] font-medium',
         tone === 'default' && 'border-ink-700 text-ink-300',
-        tone === 'good' && 'border-aqua/30 text-aqua',
+        tone === 'good' && 'border-ok/30 text-ok',
         tone === 'warn' && 'border-sun/30 text-sun',
         tone === 'bad' && 'border-red-500/30 text-red-300',
         tone === 'spotify' && 'border-spotify/30 text-spotify',

@@ -11,6 +11,7 @@ import { MiniPlayer } from '@/components/player/MiniPlayer';
 import { AudioIndexer } from '@/components/player/AudioIndexer';
 import { QueueDrawer } from '@/components/player/QueueDrawer';
 import { StageOverlay } from './StageOverlay';
+import { Wordmark } from '@/components/brand/Logo';
 import { ListeningLogger } from '@/components/map/ListeningLogger';
 import { NowPlayingBridge } from '@/components/live/NowPlayingBridge';
 import { PlayHistoryRecorder } from '@/components/home/PlayHistoryRecorder';
@@ -111,8 +112,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="min-h-dvh">
           <header className="fixed inset-x-0 top-0 z-40 h-[var(--top-h)] border-b border-line bg-ink-950 px-4 sm:px-6">
             <div className="mx-auto flex h-full max-w-[1320px] items-stretch gap-8">
-              <Link href="/" className="flex items-center text-[15px] font-bold tracking-[-0.01em]">
-                Lyricscape
+              <Link href="/" aria-label="whohasaux home" className="flex items-center">
+                <Wordmark size="sm" />
               </Link>
               <nav aria-label="Primary" className="hidden items-stretch gap-6 md:flex">
                 {NAV.map(({ href, label }) => {

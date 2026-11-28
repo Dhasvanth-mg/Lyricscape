@@ -70,7 +70,7 @@ export default function LibraryPage() {
             placeholder="Playlist name"
             aria-label="Playlist name"
             maxLength={80}
-            className="h-9 min-w-[220px] flex-1 rounded border border-ink-700 bg-ink-900 px-4 text-sm outline-none focus:border-ink-400 sm:max-w-xs"
+            className="h-9 min-w-[220px] flex-1 rounded border border-ink-700 bg-ink-900 px-4 text-sm outline-none focus:border-signal sm:max-w-xs"
           />
           <Button variant="primary" type="submit">
             <Plus size={16} /> {current ? 'Create with current song' : 'Create'}
@@ -139,7 +139,7 @@ export default function LibraryPage() {
         ) : (
           <ul>
             {files.map((t) => (
-              <TrackRow key={t.id} track={t} context={files} extra={withLyrics.includes(t.id) ? <span className="text-[11px] text-aqua">Lyrics</span> : null} />
+              <TrackRow key={t.id} track={t} context={files} extra={withLyrics.includes(t.id) ? <span className="text-[11px] text-ok">Lyrics</span> : null} />
             ))}
           </ul>
         )}

@@ -30,6 +30,8 @@ Browser selection targets Lyricscape for subsequent tracks and controls. **Follo
 
 Automated Spotify checks use mocked SDK and API responses. Live audible sync remains under investigation. Premium and successful authentication do not by themselves verify every device or browser combination. See [Spotify integration notes](docs/spotify-compliance.md) for provider restrictions.
 
+Rapid skip requests are ordered so superseded starts are discarded, and device following continues when playback moves away from this browser. First-time lyric retrieval can still take time at the upstream provider. These changes are tested with simulated Spotify state; native-device overlap and end-to-end latency still need live account verification.
+
 ## Lyrics and sync
 
 Press **L** or select **Lyrics stage**, then open **Sync**. The panel identifies the playback clock and the timing supplied by the lyric file.
@@ -43,6 +45,8 @@ The Spotify tab in Listen includes playlists, liked songs and saved albums with 
 For a consistent offset, use the device advance or per-song offset, or tap to anchor a line you can hear. Corrections never alter the saved timestamps. Playback time, automatic local output latency, device advance and song offset are separate terms. A constant offset cannot fix changing errors inside a line or a different recording/edit. See [sync measurements and limits](docs/lyric-sync-motion.md).
 
 ## What is implemented
+
+- Library lyric search across songs already in the local song index, with saved lines that persist on this computer. Search results can save/remove a line or play its exact recording at the saved timestamp. Spotify requires a connected Premium account; missing imported files must be restored in the current browser. Only indexed songs are searched, with up to 60 matches per query. Saved lines remain when the index cache is cleared.
 
 - Persistent player, queue, shuffle/repeat, keyboard controls, session restore, local file import and Spotify playback/following.
 - Deterministic kinetic lyrics with per-song identities, art directions, Studio adjustments and saved themes. Clean uses Canvas 2D. Turbo uses WebGL2 with Liquid light, Code screens, Sketch cards, Lyrics app, Acid grain, ASCII, Grunge posters and Messages scenes.

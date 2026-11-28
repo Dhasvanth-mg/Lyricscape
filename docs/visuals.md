@@ -87,6 +87,8 @@ Priority: **P0** do first (safety, trust, measurement), **P1** high value, **P2*
 - **Verify:** unit tests of the estimator with simulated noisy taps; a saved value changes `lyricTime` by exactly that amount; owner confirms audible sync on two outputs (needs hardware, see T4).
 
 ### P3. No per-device latency memory and no device-change handling
+
+- **Partial update 2026-11-27:** Spotify active-device observation now continues while the SDK is being used, with roughly two-second foreground device checks and 1.5-second remote polling. Transfers update the output/following state. This addresses stale device following only. Per-output delay memory and calibration remain unbuilt. Timings are configured intervals, not live-account latency measurements.
 - **Evidence:** no `devicechange` listener anywhere in `lib`, `components` or `app`; the device delay is one global value per source (`syncGlobal` in `lib/ui-store.ts`); the Spotify backend tracks `activeDeviceId` but does not key the delay by it.
 - **Impact:** plug in headphones mid-song and lyrics are suddenly early or late; moving between laptop speakers and Bluetooth needs a manual fix each time.
 - **Fix:** key the device delay by output device (browser `audiooutput` label/id for the web player; Spotify device id and name for Connect); listen to `navigator.mediaDevices` `devicechange` and to the Spotify device switch; apply the stored delay when it changes; if unknown, offer the P2 calibration once. Persist next to the existing prefs.
@@ -326,6 +328,8 @@ Order: P2 and P3 (calibration and device memory) with the owner's hardware test 
 ---
 
 ## 8. Tracking (tick when shipped; write the measured result)
+
+Related continuation, 2026-11-27: the lyric-search and saved-lines APIs from the feature tracker now have a Library UI. This is independent of the numbered playback/renderer plan below. Validation results are recorded in `docs/feature-tracker.md`; no rendering timing was changed.
 
 - [ ] V5 flash governor and safe switch: ___
 - [ ] T3 performance overlay, hitch log, soak: ___

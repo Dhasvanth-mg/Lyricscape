@@ -1,6 +1,12 @@
 # Feature tracker
 
-## Faster Spotify song/device changes (2026-11-27)
+## Combine every chat's work into one runnable version (2026-11-27)
+
+- Start: owner asked to look at all edits other chats made and launch the newest version with every feature. Found uncommitted local work (Library lyric search and saved lines; Spotify rapid-skip fixes) and eight unmerged branches on top of `origin/main`.
+- Outcome: branch `integrate-all` (local, not pushed) merges, in date order: the uncommitted work (three commits), `origin/main` (lyric styles Phase 2, Konstrukt), `variety-and-search` (Grunge posters, Messages), Spotify Feb 2026 API changes (`cndrmu`), local Claude Code / Codex CLI as the AI source (`yji82c`), both Looks Lab branches (`a32un0`, `sh0g72`), the design-spec UI redesign (`ui-redesign`), the UI overhaul (`oob3fx`) and the whohasaux rebrand (`yiv8k8`).
+- Conflict rule: newest wins. Overhaul beat the older redesign on layout; the older home page's recommendations and recent plays are kept as "Picked for you" and "Recently played" lists in the overhaul's row style (its greeting and quick-pick tiles are dropped). Rebrand vs overhaul: overhaul layout and shapes (top bar, small corners), rebrand colours, name, Wordmark in the top bar, red focus rings, mint `ok` in place of `aqua`. `lib/styles/migrate.ts` maps `poster` to Konstrukt and `messages` to Screenlife (not in the D-05 table; owner decision).
+- Verified: typecheck and lint clean; 1024 unit tests pass, 1 skipped, 3 fail in `tests/llm-provider.test.ts` (its fake CLI scripts have no extension, which Windows cannot spawn; the app's own lookup handles `.exe`/`.cmd`). In the browser at 127.0.0.1:3000: home renders with the rebrand on the overhaul layout, demo songs play, the stage runs Messages and Grunge posters, Looks Lab loads.
+- Remaining: the three llm-provider tests need Windows-friendly fixtures; Looks Lab (static page) still says "Lyricscape"; full Playwright suite not run on the combined branch; layout of every page after the merge was not checked one by one.
 
 - Start: investigate delay when songs change, skip, or playback is changed from a phone. Trace polling, stale-state guards and lyric loading, then fix avoidable delay while respecting rate limits and keeping stale responses from restoring an old track.
 - Status: reviewing browser SDK and remote playback observation.

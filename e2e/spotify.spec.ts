@@ -97,7 +97,12 @@ test('Spotify browser selection, volume, mute and transport at desktop and phone
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(select).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Spotify volume', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  const overflow = await page.evaluate(() => ({
+    overflowing: document.documentElement.scrollWidth > innerWidth,
+    elements: [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map(el => ({ tag: el.tagName, classes: el.className, text: el.textContent?.slice(0, 60) })),
+  }));
+  await page.screenshot({ path: '.ref/spotify-mobile-overflow.png' });
+  expect(overflow.overflowing, JSON.stringify(overflow.elements)).toBe(false);
   await page.setViewportSize({ width: 1280, height: 900 });
 
   await page.getByRole('link', { name: 'Open now playing', exact: true }).click();

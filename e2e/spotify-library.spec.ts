@@ -14,7 +14,11 @@ test('Spotify library collections, pagination and app queue controls', async ({ 
   await page.route('https://api.spotify.com/**', async route => {
     const req = route.request(); const url = new URL(req.url()); const path = url.pathname.replace('/v1', '');
     if (req.method() !== 'GET') {
-      if (path === '/me/player/play') started = req.postDataJSON()?.uris ?? [];
+      if (path === '/me/player/play') {
+        const body = req.postDataJSON() as { uris?: string[]; offset?: { position: number } };
+        const current = body?.uris?.[body.offset?.position ?? 0];
+        started = current ? [current] : [];
+      }
       return route.fulfill({ status: 204 });
     }
     const offset = Number(url.searchParams.get('offset') ?? 0);

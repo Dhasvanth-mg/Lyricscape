@@ -102,6 +102,7 @@ export class LocalBackend implements PlaybackBackend {
   async play(token = this.loadToken) {
     try {
       await this.ensureContext();
+      if (token !== this.loadToken) return;
       await this.audio.play();
     } catch (e) {
       if (token !== this.loadToken) return;
@@ -112,6 +113,7 @@ export class LocalBackend implements PlaybackBackend {
   }
 
   async pause() {
+    this.loadToken++;
     this.audio.pause();
   }
 
@@ -178,6 +180,7 @@ export class LocalBackend implements PlaybackBackend {
   }
 
   dispose() {
+    this.loadToken++;
     this.audio.pause();
     this.audio.removeAttribute('src');
     this.audio.load();

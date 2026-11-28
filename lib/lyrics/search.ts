@@ -20,6 +20,11 @@ export function queryTerms(q: string): string[] {
   return (q.normalize('NFC').match(/[\p{L}\p{N}\p{M}']+/gu) ?? []).map((t) => t.replace(/^'+|'+$/g, '')).filter(Boolean).slice(0, 8);
 }
 
+/** Fold Latin accents without removing vowel marks from Tamil, Hindi and other joined scripts. */
+export function foldSearchText(text: string): string {
+  return text.normalize('NFC').replace(/\p{Script=Latin}\p{M}*/gu, letter => letter.normalize('NFD').replace(/\p{M}/gu, '')).toLowerCase();
+}
+
 /** An FTS5 MATCH expression: every word must appear, each as a prefix. Quoted, so no user text is read as FTS syntax. */
 export function ftsQuery(q: string): string | null {
   const terms = queryTerms(q);
@@ -67,3 +72,6 @@ export const savedLineInput = z.object({
 });
 export type SavedLineInput = z.infer<typeof savedLineInput>;
 export type SavedLine = SavedLineInput & { id: string; savedAt: number };
+
+export const lyricHitSchema = savedLineInput.omit({ art: true, note: true }).extend({ snippet: z.string() });
+export const savedLineSchema = savedLineInput.extend({ id: z.string().uuid(), savedAt: z.number().int().nonnegative() });

@@ -8,6 +8,7 @@ import { deletePlaylist, getPlaylist, listLocalTracks, listLyricsIds, listPlayli
 import { loadDemoCatalog } from '@/lib/player/providers';
 import { player, usePlayer } from '@/lib/player/controller';
 import { TrackRow } from '@/components/player/TrackRow';
+import { LyricCollection } from '@/components/player/LyricCollection';
 import { Button, Empty, IconButton, PageHeader } from '@/components/ui/bits';
 
 export default function LibraryPage() {
@@ -53,6 +54,7 @@ export default function LibraryPage() {
   return (
     <div>
       <PageHeader eyebrow="Collection" title="Library" />
+      <LyricCollection />
 
       <section className="mb-10">
         <h2 className="mb-3 font-display text-3xl tracking-wide uppercase">Playlists</h2>

@@ -3,7 +3,7 @@
 
 import type { Affine, Program, Tex } from '../gpu';
 import type { Frame, VisualTimeline } from '../../types';
-import type { SpriteOpts, ShapeOpts } from '../renderer';
+import type { AsciiOpts, SpriteOpts, ShapeOpts } from '../renderer';
 
 export type TexEntry = { tex: Tex; w: number; h: number };
 
@@ -39,6 +39,8 @@ export type SceneHost = {
   frame: Frame;
   tl: VisualTimeline;
   reduced: boolean;
+  /** the song's cover as loaded (square, 512-1024 px), unmodified, and a 48x48 RGBA sample of it; null when there is none or it may not be read */
+  cover: { tex: Tex; size: number; grid: Uint8ClampedArray | null; canvas: HTMLCanvasElement; natural: number } | null;
   /** quality 0..1 (1 = high) so a scene can use fewer elements on a struggling machine */
   density: number;
   /** a canvas painted once and kept as a texture (cached by key) */
@@ -55,7 +57,7 @@ export type SceneHost = {
   /** a full-screen fragment shader; `scale` is the fraction of the scene resolution it runs at (it is stretched up) */
   fullscreen(key: string, fs: string, scale: number, set: (p: Program, size: { w: number; h: number }) => void): void;
   /** turn what has been drawn so far into characters (ASCII pass) */
-  ascii(o: { cell: number; mix: number; ramp?: string; boost?: number }): void;
+  ascii(o: AsciiOpts & { cell: number; mix: number }): void;
   /** additive (true) or normal premultiplied blending (false) */
   additive(on: boolean): void;
   /** the scene target as a texture is not available to scenes; blur is done with mip levels (`lod`) on sprites */

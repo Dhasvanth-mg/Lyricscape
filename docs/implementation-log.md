@@ -208,3 +208,15 @@ Created docs/feature-tracker.md and added start/end request updates to repositor
 Validation: a full unit run passed 817 tests with one skipped. Typecheck, lint and build passed. A later full run had one FFmpeg timeout during a multi-hour execution stall, with 816 tests passing; the tracker records the isolated rerun result. Production build passed with the existing dynamic-filesystem trace warning. The Spotify playback/209 ms offset browser regression passed. The library browser test passed pagination, collection playback, next-track progression through liked-song autofill, shuffle, repeat, saved albums and mobile layout. Desktop and phone screenshots were inspected. The first browser failure was a test text selector that included row numbering; the accessible play-button selector fixed it. Final validation results are recorded in the feature tracker.
 
 Final browser regression: both Spotify tests passed together after the final provider-switch control change. Complete collection playback also fetches pages the user has not loaded manually. Musixmatch results retain their origin in the lyric hook so Try another version remains available without inventing a provider record ID. Broader browser checks passed 14 of 16 initially; both failures (demo elapsed-time assertion and Settings timeout) passed unchanged when rerun. No claim of live Spotify account playback or audible sync is made.
+
+## Lyric styles Phase 3: Sketch Cards (2026-11-11)
+
+The Turbo `sketch` scene now draws the Phase 3 Sketch Cards style (`lib/styles/sketch-cards/`): lines lettered on fourteen kinds of paper landing on eleven painted places, six compositions, drawings from three registers, print processes, five scripts with right-to-left layout. The production record is in `docs/visual-production/phase-3/`.
+
+## Lyric styles Phase 3: Screenlife (2026-11-11)
+
+The Turbo `terminal` scene now draws the Phase 3 Screenlife style (`lib/styles/screenlife/`): each line is typed at a human cadence into one of eleven invented interfaces (messenger, notes, search, documents, post composer, terminal, lock screen, voice memo, checklist, car display, a late-90s desktop) on a device in a blurred room, then sent or saved; the thread is the song's memory. Non-lyric text comes only from the song's metadata. Also drawn for `style15: screenlife`. Record in `docs/visual-production/phase-3/`.
+
+## Lyric styles Phase 3: Glyph Cinema (2026-11-11)
+
+The Turbo `ascii` scene now draws the Phase 3 Glyph Cinema style (`lib/styles/glyph-cinema/`): one of 62 procedural pictures chosen from the song's title and lyrics, turned into characters by the shared character pass in five registers (phosphor, teletext, ink typewriter, 1-bit, block shade), with the lyric typed cell by cell into a band, a split field, a teletext page or a typewriter sheet. The character pass gained ink, teletext and 1-bit modes, custom ramps and regions; its default is unchanged. Also drawn for `style15: glyph-cinema`. Record in `docs/visual-production/phase-3/`.

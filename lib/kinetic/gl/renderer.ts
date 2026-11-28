@@ -18,9 +18,9 @@ import { EMOTION_DEFS } from '../emotion';
 import type { RendererOptions } from '../render';
 import { isSceneStyle, planStage, turboLook, type TurboStyleId } from '../turbo';
 import { styleAt } from '../director';
-import { drawScene } from './scenes';
+import { drawScene, STYLE15_SCENES } from './scenes';
 import type { SceneFx, SceneHost } from './scenes/types';
-import { SCENE_FONT_LOADS } from './scenes/fonts';
+import { SCENE_FONT_LOADS, SCENE_SCRIPT_LOADS } from './scenes/fonts';
 import { IDENTITY, Program, cameraMatrix, createTarget, freeTarget, mul, parseColor, rotate, scale, skewX, textureFrom, toClip, translate, type Affine, type Target, type Tex } from './gpu';
 import { ASCII_FS, BLIT_FS, BLUR_FS, BRIGHT_FS, FULL_VS, POINT_FS, POINT_VS, POST_FS, QUAD_VS, SHAPE_FS, SPRITE_FS, STAGE_FS, STRIP_FS, STRIP_VS } from './shaders';
 
@@ -31,6 +31,32 @@ type Ls = CanvasRenderingContext2D & { letterSpacing?: string };
 type Glyph = { tex: Tex; /** quad size in css px at the bucketed font size */ w: number; h: number; textW: number; pad: number; sizeB: number };
 type Sprite = { tex: Tex; w: number; h: number };
 export type ShapeOpts = { kind: 0 | 1 | 2 | 3 | 4 | 5; m: Affine; w: number; h: number; color: string | [number, number, number, number]; color2?: string; alpha?: number; radius?: number; width?: number; soft?: number; camera?: boolean };
+
+/** a character ramp painted by the caller: `n` cells of `cell` px, emptiest first (cached by key) */
+export type AsciiAtlas = { key: string; n: number; paint: (c: CanvasRenderingContext2D, cell: number) => void };
+export type AsciiOpts = {
+  cell?: number;
+  /** cell height in css px (exact grids only; default square) */
+  cellY?: number;
+  mix?: number;
+  boost?: number;
+  ramp?: string;
+  atlas?: AsciiAtlas;
+  /** 0 colour, 1 ink on paper, 2 teletext mosaic, 3 one-bit print */
+  mode?: 0 | 1 | 2 | 3;
+  ink?: string;
+  paper?: string;
+  /** the grid's top-left corner in css px (cells line up with text drawn on the same grid) */
+  origin?: [number, number];
+  /** only this css rect (x0, y0, x1, y1) turns into characters */
+  region?: [number, number, number, number];
+  /** cell size in css px exactly (not rounded to device px), so the grid matches the caller's own */
+  exact?: boolean;
+  bg?: number;
+  wear?: number;
+  /** lightness to ramp-level gain (default 1.25) */
+  gain?: number;
+};
 
 export type SpriteOpts = {
     tex: Tex;
@@ -94,6 +120,8 @@ export class TurboRenderer {
   private bloomB: Target | null = null;
   private asciiRT: Target | null = null;
   private asciiAtlas: { tex: Tex; n: number; ramp: string } | null = null;
+  /** custom character ramps (Glyph Cinema), by key; a handful at most */
+  private asciiAtlases = new Map<string, { tex: Tex; n: number }>();
   private sceneProgs = new Map<string, Program>();
   private lastTurboStyle: TurboStyleId = 'liquid';
 
@@ -119,6 +147,8 @@ export class TurboRenderer {
   private artTex: Tex | null = null;
   private artLevels: { l160: Target; l56: Target; l14: Target } | null = null;
   private artGrid: Uint8ClampedArray | null = null;
+  /** the cover's own shorter side in px, before it was scaled for upload */
+  private artNatural = 0;
   private bleedSide = 0;
 
   constructor(
@@ -215,6 +245,7 @@ export class TurboRenderer {
     this.sprites.clear();
     this.sceneRT = this.stageRT = this.bloomA = this.bloomB = this.asciiRT = null;
     this.asciiAtlas = null;
+    this.asciiAtlases.clear();
     this.sceneProgs.clear();
     this.artTex = null;
     this.artLevels = null;
@@ -253,6 +284,8 @@ export class TurboRenderer {
     freeTarget(gl, this.bloomB);
     freeTarget(gl, this.asciiRT);
     if (this.asciiAtlas) gl.deleteTexture(this.asciiAtlas.tex.tex);
+    for (const a of this.asciiAtlases.values()) gl.deleteTexture(a.tex.tex);
+    this.asciiAtlases.clear();
     this.sceneRT = this.stageRT = this.bloomA = this.bloomB = this.asciiRT = null;
     for (const p of Object.values(this.programs)) gl.deleteProgram(p.prog);
     for (const p of this.sceneProgs.values()) gl.deleteProgram(p.prog);
@@ -267,7 +300,7 @@ export class TurboRenderer {
   async loadFonts(): Promise<void> {
     if (typeof document === 'undefined' || !document.fonts) return;
     try {
-      await Promise.all([...REQUIRED_FONT_LOADS, ...SCENE_FONT_LOADS].map((f) => document.fonts.load(f, 'Aa lyrics')));
+      await Promise.all([...[...REQUIRED_FONT_LOADS, ...SCENE_FONT_LOADS].map((f) => document.fonts.load(f, 'Aa lyrics')), ...SCENE_SCRIPT_LOADS.map(([f, s]) => document.fonts.load(f, s))]);
     } catch {
       /* system fonts; layout is re-measured anyway */
     }
@@ -518,6 +551,7 @@ export class TurboRenderer {
     if (!cx) return;
     cx.imageSmoothingQuality = 'high';
     const s = Math.min(nw, nh); // covers are square; anything else is centre-cropped
+    this.artNatural = s;
     cx.drawImage(source, (nw - s) / 2, (nh - s) / 2, s, s, 0, 0, side, side);
     this.artCanvas = c;
     try {
@@ -746,7 +780,7 @@ export class TurboRenderer {
     this.clip = toClip(W, H);
     this.cam = cameraMatrix(W, H, frame.camera);
     this.bleedSide = 0;
-    if (isSceneStyle(sid)) {
+    if (isSceneStyle(sid) || this.style15Scene()) {
       this.drawSceneFrame(frame);
       return;
     }
@@ -826,6 +860,7 @@ export class TurboRenderer {
       frame,
       tl: this.timeline!,
       reduced: this.options.reducedMotion,
+      cover: this.artTex && this.artCanvas && this.options.artwork !== 'off' ? { tex: this.artTex, size: this.artCanvas.width, grid: this.artGrid, canvas: this.artCanvas, natural: this.artNatural } : null,
       density: this.density,
       tex: (key, w, h, paint, o) => this.sprite('s|' + key, w, h, (c) => paint(c), o),
       measure: (font, text) => {
@@ -881,13 +916,20 @@ export class TurboRenderer {
     };
   }
 
+  /** the Phase 3 style's own scene, when the stage picked one of the 15 that has it */
+  private style15Scene() {
+    const id = this.options.style15;
+    return id ? (STYLE15_SCENES[id] ?? null) : null;
+  }
+
   private drawSceneFrame(frame: Frame) {
     const gl = this.gl;
     this.cam = IDENTITY;
     this.sceneBind();
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const fx = drawScene(this.styleId(), this.makeHost(frame));
+    const own = this.style15Scene();
+    const fx = own ? own(this.makeHost(frame)) : drawScene(this.styleId(), this.makeHost(frame));
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const plan = { variant: 4 as const, amount: 0, coverMix: 0, bloom: 0.3 * (fx.bloom ?? 1), aberration: 0.012 * (fx.aber ?? 0) };
     this.bloomPass(plan, false);
@@ -1383,14 +1425,37 @@ export class TurboRenderer {
     return this.asciiAtlas;
   }
 
-  private asciiPass(frame: Frame, W: number, H: number, o: { cell?: number; mix?: number; boost?: number; ramp?: string } = {}) {
+  private customAtlas(a: AsciiAtlas): { tex: Tex; n: number } {
+    const hit = this.asciiAtlases.get(a.key);
+    if (hit) {
+      this.asciiAtlases.delete(a.key);
+      this.asciiAtlases.set(a.key, hit);
+      return hit;
+    }
+    const CELL = 32;
+    const c = document.createElement('canvas');
+    c.width = CELL * a.n;
+    c.height = CELL;
+    a.paint(c.getContext('2d')!, CELL);
+    const made = { tex: textureFrom(this.gl, c, c.width, c.height, { mips: false }), n: a.n };
+    this.asciiAtlases.set(a.key, made);
+    while (this.asciiAtlases.size > 12) {
+      const [k, v] = this.asciiAtlases.entries().next().value!;
+      this.gl.deleteTexture(v.tex.tex);
+      this.asciiAtlases.delete(k);
+    }
+    return made;
+  }
+
+  private asciiPass(frame: Frame, W: number, H: number, o: AsciiOpts = {}) {
     const gl = this.gl;
     const scene = this.sceneRT!;
     if (!this.asciiRT) this.asciiRT = createTarget(gl, this.canvas.width, this.canvas.height);
     const out = this.asciiRT;
-    const atlas = this.ensureAtlas(o.ramp);
-    void W;
-    void H;
+    const atlas = o.atlas ? this.customAtlas(o.atlas) : this.ensureAtlas(o.ramp);
+    // css px -> device px of the scene target (its y runs up from the bottom)
+    const sx = out.w / Math.max(1, W);
+    const sy = out.h / Math.max(1, H);
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, out.fbo);
     gl.viewport(0, 0, out.w, out.h);
@@ -1401,7 +1466,22 @@ export class TurboRenderer {
     p.i('u_scene', 0);
     p.i('u_atlas', 1);
     p.v2('u_res', out.w, out.h);
-    p.f('u_cell', Math.max(4, Math.round((o.cell ?? 12) * this.dpr)));
+    const cellX = o.exact ? Math.max(2, (o.cell ?? 12) * sx) : Math.max(4, Math.round((o.cell ?? 12) * this.dpr));
+    p.f('u_cell', cellX);
+    p.f('u_cellY', o.exact ? Math.max(2, (o.cellY ?? o.cell ?? 12) * sy) : cellX);
+    p.i('u_mode', o.mode ?? 0);
+    p.col3('u_ink', parseColor(o.ink ?? '#000000'));
+    p.col3('u_paper', parseColor(o.paper ?? '#ffffff'));
+    // origin: top-left of the grid in css px -> bottom-left device coordinates of a cell boundary
+    const ox = (o.origin?.[0] ?? 0) * sx;
+    const oyTop = (o.origin?.[1] ?? 0) * sy;
+    const cy = o.exact ? Math.max(2, (o.cellY ?? o.cell ?? 12) * sy) : cellX;
+    p.v2('u_origin', ox, o.origin ? ((out.h - oyTop) % cy + cy) % cy : 0);
+    const r = o.region;
+    p.v4('u_region', r ? r[0] * sx : -1, r ? out.h - r[3] * sy : -1, r ? r[2] * sx : out.w + 1, r ? out.h - r[1] * sy : out.h + 1);
+    p.f('u_bg', o.bg ?? 0.05);
+    p.f('u_wear', o.wear ?? 0);
+    p.f('u_gain', o.gain ?? 1.25);
     p.f('u_n', atlas.n);
     // mostly characters, falling back toward the real picture on the beat
     p.f('u_mix', o.mix ?? Math.min(1, Math.max(0.3, 0.72 + 0.2 * Math.sin(frame.tMs / 2300) - frame.beat.pulse * 0.45)));

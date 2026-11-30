@@ -20,6 +20,15 @@ HTTP; the Web Playback SDK and Connect polling have not been exercised against S
 
 ## Milestones
 
+### Turbo scenes 7 and 8: Grunge posters and Messages (2026-11-27)
+
+- Built from six new reference clips after a frame-by-frame study (1, 4 and 10 fps sheets plus full-size key frames) and an analysis of their audio with our own tempo code (`analysePcm`) against the picture cuts (ffmpeg scene detection). The owner asked to leave out the macOS widgets promo and the red promo reel.
+- **Measured on the references:** the three "Earrings" edits: 80.4 / 80.7 BPM; 27 cuts each; cut minus nearest beat median 187-188 ms, cut minus nearest vocal onset median about 40 ms: the edit follows the singing, so `posterPlan` lands each word on its own cue and changes poster when a word does not fit. The messages clip: 126.2 BPM at confidence 1.0, no cuts at all (one hand-held shot).
+- **Grunge posters** (`gl/scenes/poster.ts`, `posterPlan.ts`) and **Messages** (`gl/scenes/messages.ts`, `messagesPlan.ts`); both in the registry, the Studio, export and the auto director (now eight scenes; chorus partners of each other). 10 tests in `tests/poster-messages.test.ts`.
+- **Checked in headless Edge** on the demo song at 1280x720 and 720x1280, intro, start of lines, mid-line, line end and a pause. Portrait needed changes: one word to a row and the illustration under the words (posters), a tighter frame (messages).
+- **Frame cost** (`bench`, Intel Iris Xe, headless Edge, 1280x720, two moments, two runs): posters 1.3-2.5 ms, messages 1.0-1.7 ms (the six older styles 1.0-4.3 ms in the same runs).
+- **Not checked:** non-Latin lyrics in either scene (the poster faces have Latin glyphs only; `toLocaleUpperCase` does nothing for scripts without case), export of a clip in these styles, the RTX 5050.
+
 ### Follow-up: saved sync offsets and direction labels
 
 - Song-offset reads now carry revisions so an older asynchronous read cannot overwrite a correction made since that read began. Editing the value also updates the lyric clock's correction immediately. Invalid stored or entered nonfinite values are ignored.

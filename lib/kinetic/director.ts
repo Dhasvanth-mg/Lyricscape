@@ -1,5 +1,5 @@
 // The auto director: Turbo changes scene with the song's structure, like a VJ. The song opens on the person's chosen scene; every
-// new section (chorus, verse, instrumental break, or a long stretch cut in two) moves to a different scene, going through all six
+// new section (chorus, verse, instrumental break, or a long stretch cut in two) moves to a different scene, going through all eight
 // before any comes back and never repeating the one just shown, in an order of its own for each song. Each cut lands on the beat
 // nearest the section's start.
 //
@@ -18,7 +18,7 @@ export type DirectorCut = { atMs: number; style: TurboStyleId; role: SectionRole
 export type DirectorPlan = { home: TurboStyleId; cuts: DirectorCut[] };
 
 /** Chorus partner for each home scene: chosen for contrast (calm vs loud, text-led vs picture-led). */
-export const CHORUS_PARTNER: Record<TurboStyleId, TurboStyleId> = { liquid: 'nebula', terminal: 'ascii', sketch: 'acid', nebula: 'liquid', acid: 'sketch', ascii: 'terminal' };
+export const CHORUS_PARTNER: Record<TurboStyleId, TurboStyleId> = { liquid: 'nebula', terminal: 'ascii', sketch: 'acid', nebula: 'liquid', acid: 'sketch', ascii: 'terminal', poster: 'messages', messages: 'poster' };
 
 /** A section shorter than this is folded into its neighbour: cutting more often than this reads as flicker, not direction. */
 export const MIN_SECTION_MS = 8000;
@@ -104,7 +104,7 @@ function splitLong(segs: Seg[], tl: Pick<VisualTimeline, 'scenes'>): Seg[] {
 }
 
 /**
- * The scenes in the order a song visits them: home first, then the other five shuffled, then fresh shuffles of all six (never
+ * The scenes in the order a song visits them: home first, then the other seven shuffled, then fresh shuffles of all eight (never
  * the scene just shown). `key` (the track id and seed) gives every song its own order; the same song always gets the same one.
  */
 export function sceneOrder(home: TurboStyleId, key: string, n: number): TurboStyleId[] {

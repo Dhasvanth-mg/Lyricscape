@@ -45,7 +45,7 @@ For a consistent offset, use the device advance or per-song offset, or tap to an
 ## What is implemented
 
 - Persistent player, queue, shuffle/repeat, keyboard controls, session restore, local file import and Spotify playback/following.
-- Deterministic kinetic lyrics with per-song identities, art directions, Studio adjustments and saved themes. Clean uses Canvas 2D. Turbo uses WebGL2 with Liquid light, Code screens, Sketch cards, Lyrics app, Acid grain and ASCII scenes.
+- Deterministic kinetic lyrics with per-song identities, art directions, Studio adjustments and saved themes. Clean uses Canvas 2D. Turbo uses WebGL2 with Liquid light, Code screens, Sketch cards, Lyrics app, Acid grain, ASCII, Grunge posters and Messages scenes.
 - Script-aware lyric layout and matching, bundled Hindi/Tamil fonts, word segmentation and limited multilingual mood lexicons. Language support has documented limits.
 - Browser lyric-video and PNG export using the stage's timeline and look. Videos contain no audio. MP4/WebM encoding requires a compatible WebCodecs browser.
 - Local parties with profiles, guest invites, roles, song suggestions, votes, moderation, signed uploads, SSE updates and a big-screen display.

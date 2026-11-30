@@ -71,7 +71,7 @@ export function ModePicker() {
             <span>
               <span className="font-semibold">Auto director</span>
               <span className="block text-[11px] leading-snug text-ink-300">
-                Starts on {TURBO_STYLES[turboStyle].label}, then every new section (chorus, verse, break, or a long stretch) cuts to a different scene on the beat, going through all six before any comes back, in an order of its own for each song. Choruses are found from repeated lines. Off with reduced motion.
+                Starts on {TURBO_STYLES[turboStyle].label}, then every new section (chorus, verse, break, or a long stretch) cuts to a different scene on the beat, going through all eight before any comes back, in an order of its own for each song. Choruses are found from repeated lines. Off with reduced motion.
               </span>
             </span>
           </label>

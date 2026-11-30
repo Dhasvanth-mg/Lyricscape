@@ -142,6 +142,49 @@ Subjects (index = position in `SUBJECTS`, passed as `u_subject`), all inside `EY
 **Fx:** scanlines 0.05, CRT curve 0.04, vignette 0.55, grain 0.05, bloom 1.3.
 **Adding a subject:** add a word list in `subject.ts` (and the name to `SUBJECTS`), add a `vec3 yourScene(vec2 p)` in `EYE_FS` and a branch in `main()` keyed on `u_subject`, add a test in `tests/turbo-styles.test.ts`, add it to the lists here and in `docs/stage-modes.md`. Keep it pure in `u_time`.
 
+## 5a. Grunge posters (`poster`) — `gl/scenes/poster.ts`, `posterPlan.ts`
+
+**Reference:** three edits of one lyric-video template (the same song cut by three artists): giant distressed capitals over warm grainy grounds, an illustration in the middle. Studied at 1, 4 and 10 fps and at full size; the audio was run through `analysePcm` and compared with the picture cuts (ffmpeg scene detection): about **80 BPM**, and the cuts sit on **sung syllables** (median 40 ms from a vocal onset) rather than on beats (median 187 ms from the nearest beat). **Not copied:** the artists' characters (an art-library drawing stands in), the creators' handles and end cards, the music app's brand and the other songs in its list.
+
+**Plan (pure, tested: `posterPlan.ts`):**
+- `splitPosters(words)`: a line becomes posters of at most 4 words and about 15 letters, in order; a lone word of 3 letters or fewer at the end joins the poster before.
+- `stackRows`: a word of 3 letters or fewer rides on its neighbour's row (up to 8 letters together); at most 3 rows.
+- `posterPlan(songKey, lineIdx, words, {beforePause, reduced})`: a lead look per poster from `brush, brush, cutout, stretch, block3d, block3d, hollow, ransom`; a run of 4+ words and 12+ letters becomes the `echo` marquee half the time; the last poster before a pause of more than 2.2 s (or the song's end) is `thin`. The ground follows the look (`GROUND_OF`: brush, cutout, stretch -> `wine`; block3d, hollow, ransom -> `cream`; echo -> `rust`; thin -> `flare`), and later rows mix in looks from the same ground. Each row gets an ink (`INKS`), an alignment, a `fill` (share of the width, 0.42 + 0.085 per letter, up to 0.98), a tilt of up to ±4.5° (0 with reduced motion), a lean (`skew` -0.22 for stretch) and a vertical stretch (`tall` 1.55 for stretch, 1.25 for echo). Doodles (heart, arrow, note, scribble) on about half the posters. Whip direction and push-or-slide per poster.
+- `landTimes`: each word lands on its own cue; untimed words are spread through the first 80% of the line.
+
+**Looks** (painted once at 150 px per word into textures by `wordTex`): `brush` Anton with an offset second pass and dry-brush streaks knocked out (`distress`); `stretch` Bebas Neue, vertical scratches, drawn 1.55x tall and leaning; `cutout` white Anton on a torn pink block; `ransom` every letter in its own torn box, colour and face (Anton, DM Serif Display, Bebas Neue, Archivo); `block3d` orange Anton with a dark brown outline, a 7% extrusion and a lighter top; `hollow` Archivo outline in two offset strokes; `echo` plain Bebas Neue; `thin` Inter 300 with a warm glow. Commas, semicolons, colons and quotes are dropped (a full stop, ! and ? stay).
+
+**Timing:** a poster appears when its first word lands (40 ms lead); the camera whips in from the poster's side over 190 ms (`mblur` 0.065 decaying, offset 0.55 W); each word slams from 1.6x with mip blur 3.5 to rest over 250 ms (`easeOutExpo`) and kicks a zoom blur of 0.05 that fades in 200 ms; the doodle pops in 260 ms with the poster's last word; while it holds the camera pushes 1 -> 1.07 or slides 3.5% of the width, with a hand-held wobble (`noise1`). The marquee scrolls 7% of the width a second, with faint copies above and below (mip blur 1.6, alpha 0.22). A white flash of 0.25 marks a whip onto cream.
+
+**Layout:** poster area 86% x 80% of the screen (landscape) or 92% x 58% (portrait); each row is scaled to its `fill`, capped by its share of the height (x1.3 landscape, x1.6 portrait, so rows overlap like the reference); rows stack around the middle (portrait: 36% down). Portrait puts one word to a row (when that gives 4 rows or fewer) and draws the illustration under the words; landscape draws it over them, see-through (0.72 on dark, 0.78 on cream).
+
+**Illustration:** `pickArt(hash(song))` from the art library, in the song's first two colours with dark outlines, over a yellow paint splash with splatters, 1.08 H across (portrait 0.92 W), bobbing slowly. **Grounds** (`groundTex`, 480 px, stretched 1.25x): wine radial `#5e161a -> #16050a`, rust vertical `#5a1a0e / #8a3018 / #3a0e07`, cream radial `#fbf0e2 -> #e7a77c`, flare (an orange horizontal lens flare on near-black), all with blotches. Two orange light leaks drift additively on the dark grounds.
+
+**Intro (before the first line):** a dark track list tilted in space (rot -14 -> -7°, skew 0.12), the song's row highlighted (play triangle, a two-colour cover square from the palette, title and artist from the timeline's label), the other rows blank grey bars; it flies in over 1.6 s and whips out to the left in the last 320 ms. **Pauses mid-song:** the flare ground and the illustration.
+
+**Fx:** grain 0.13 (cell 1.5), colour grain 0.06, vignette 0.55, fringing 0.35, bloom 0.6 (cream: vignette 0.35, bloom 0.25; flare: bloom 1).
+**Cost:** 1.3-2.5 ms a frame at 1280x720 (Intel Iris Xe, headless Edge).
+**Tunables:** the lead-look list and `MATES` in `posterPlan.ts`, `fill`, `P`, slam scale and duration, whip time, the cap factors, sticker size and alpha.
+**Limits:** checked with English lyrics only; the faces have Latin glyphs only and scripts without capitals are drawn as they are.
+
+## 5b. Messages (`messages`) — `gl/scenes/messages.ts`, `messagesPlan.ts`
+
+**Reference:** a vertical clip of a lyric thread on a laptop in a dark room: one hand-held shot, no cuts (ffmpeg found none), 126 BPM. **Not copied:** the creator's handle and end card, the app's brand, the real song shown.
+
+**Plan (pure, tested: `messagesPlan.ts`):**
+- `threadKinds(songKey, scenes)`: with voices marked in the lyrics, the featured voice's lines are received (left) and the lead's sent (right); with none, the thread alternates in runs of 1 to 3, opening on a received bubble. A received line (not the first) becomes a `map` card with probability 0.22, never twice running.
+- `placeFor(songKey, i)`: a caption under about two in three received bubbles, from `PLACES` (24 public landmarks). Decoration only; the song does not say where it is.
+- `wrapWords(widths, space, maxW)`: greedy wrapping, which is prefix-stable, so a word never moves when the next one arrives.
+
+**The laptop** (sheet 1000 x 640 units): black screen (`#030207`, radius 16) with a violet rim (`#8d7bff`, brightest along the bottom, a soft violet glow round it), a notch 150 wide at the top; a 15 x 5 keyboard below, barely lit; a faint violet spill on the room.
+**Bubbles:** Inter 500 at 25 units, line height 31, padding 17 x 11, radius 21, max width 470 (map card 400, at least 300). Sent `#2f6ff5` with white text, received `#26252b` with `#f2f2f7`; a small tail at the bottom corner; the place caption in 17-unit grey with a drawn pin; the map card has a 92-unit green map strip (blocks, a road, "Maps"). "Delivered" sits under the latest sent bubble 500 ms after its last word.
+**Timing:** a bubble appears with its line's first word and pops in from its tail corner (0.86 -> 1 over 260 ms) while pushing the thread up; each word fades in over 170 ms from mip blur 2.2 and 8 units to the right; the bubble's width eases to the new text in 150 ms. A typing indicator (three pulsing dots) shows for up to 900 ms before a received line. Up to 7 bubbles; those scrolled near the top fade.
+**Camera:** per line a framing from the song and the line index: close (62%: zoom 1.4x on the new bubble's side) or wide (1.02x, the whole screen), a tilt of -3 to -8°, a sideways offset and a skew of 0.04-0.12; it eases from the last line's framing over 700 ms with a little vertical smear, plus a slow sway and breathing zoom (none with reduced motion). Portrait frames the screen at 0.9 of its width so the text stays readable.
+**Intro (before the first line):** a bright blue window (traffic lights, four tab pills, a blue bubble with the song's first words, the song's title in DM Serif Display and the artist, a button pair, a pager, "All styles" and four cards in the song's colours), tilted and drifting; in the last 450 ms it zooms and tips away with a vertical smear.
+**Fx:** grain 0.06, vignette 0.7, bloom 1.1 (the rim glows), fringing 0.15. The song (artist · title) sits small in the top-right corner, as in the reference.
+**Cost:** 1.0-1.7 ms a frame at 1280x720 (Intel Iris Xe, headless Edge).
+**Limits:** checked with English lyrics only; right-to-left lyrics are not mirrored into a right-to-left thread.
+
 ## 6. Liquid light (`liquid`)
 
 Not a scene. The art direction's palette and treatment at full intensity (`turboLook`: intensity x1.3, emphasis x1.4, beat response x1.7, more glow, held-word illumination), over a reduced-resolution backdrop shader (variants: liquid light, god rays, bokeh, horizon grid, chosen by mood/scenery by `planStage`), cover treatments (wash, defocus, tonal, cinema, bleed, card, split, collage, hero), all words with their per-direction treatments, always-on sparks, bloom, fringing toward the edges, scrim, vignette, halftone, scanlines, grain. See `docs/stage-modes.md` sections 2 and 3.
@@ -153,4 +196,4 @@ Not a scene. The art direction's palette and treatment at full intensity (`turbo
 3. Add `gl/scenes/<name>.ts` exporting `draw<Name>Scene(host): SceneFx` and a case in `gl/scenes/index.ts`. Put anything testable (choosing, layout, typing) in pure exported functions.
 4. If you need a new post effect, add the uniform to `POST_FS` and set it in `TurboRenderer.finish()` from `SceneFx`; if you need fonts, add them to `SCENE_FONT_LOADS`.
 5. Verify in the browser at 1280x720 and 720x1280, with a line and without, mid-typing and at line end; `bench()` it; export a short clip from the dialog.
-6. Update this file, `docs/stage-modes.md`, and the count/list in `README.md` and `AGENTS.md`. Update `tests/turbo-styles.test.ts` (it asserts six styles; the label set must stay unique).
+6. Update this file, `docs/stage-modes.md`, and the count/list in `README.md` and `AGENTS.md`. Update `tests/turbo-styles.test.ts` (it asserts eight styles; the label set must stay unique) and `CHORUS_PARTNER` in `lib/kinetic/director.ts` (every style needs a chorus partner).

@@ -2,6 +2,8 @@
 export const SCENE_FONT_LOADS = [
   '500 64px "Inter Variable"',
   '300 64px "Inter Variable"',
+  '600 64px "Inter Variable"',
+  '700 64px "Inter Variable"',
   '600 64px "JetBrains Mono Variable"',
   '500 64px "JetBrains Mono Variable"',
   '700 64px "JetBrains Mono Variable"',

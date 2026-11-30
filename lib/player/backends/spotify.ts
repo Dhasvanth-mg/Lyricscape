@@ -1,6 +1,6 @@
 // SpotifyBackend: controls and *follows* real Spotify playback through official APIs.
 //  - Controls play/pause/seek/volume on whichever Spotify Connect device is active
-//    (your phone, desktop app, speaker, or this tab's "Lyricscape" Web Playback device).
+//    (your phone, desktop app, speaker, or this tab's "whohasaux" Web Playback device).
 //  - Follows what is playing anywhere, so lyrics can run alongside any Spotify song.
 //  - Never touches audio data. Position comes from API/SDK state + a PlaybackClock.
 
@@ -29,20 +29,31 @@ import type { BackendEvents, BackendErrorKind, LoadOptions, PlaybackBackend } fr
 const kindMap = (k: SpotifyApiError['kind']): BackendErrorKind =>
   k === 'auth' ? 'auth' : k === 'premium' ? 'premium' : k === 'no-device' ? 'device' : k === 'rate-limit' ? 'rate' : k === 'network' ? 'network' : 'generic';
 
+const FOREGROUND_POLL_MS = 250;
+
 export class SpotifyBackend implements PlaybackBackend {
   readonly kind = 'spotify' as const;
   readonly clock = new PlaybackClock();
   private readonly telemetry = new TelemetryAgeEstimator();
   /** Commands (seek/play/pause/start) sent but not yet confirmed by Spotify. Telemetry read meanwhile is pre-command. */
   private commandsInFlight = 0;
+  private intent = 0;
+  private commandTail: Promise<void> = Promise.resolve();
 
-  private async command<T>(fn: () => Promise<T>): Promise<T> {
+  private async command(fn: () => Promise<unknown>, intent = this.intent): Promise<boolean> {
+    const previous = this.commandTail;
+    let release!: () => void;
+    this.commandTail = new Promise<void>(resolve => { release = resolve; });
+    await previous;
+    if (this.disposed || intent !== this.intent) { release(); return false; }
     this.commandsInFlight++;
     try {
-      return await fn();
+      await fn();
+      return !this.disposed && intent === this.intent;
     } finally {
       this.commandsInFlight--;
       this.clock.bump(); // anything requested before Spotify confirmed the command may describe the old state
+      release();
     }
   }
   readonly sdk: SpotifySdk;
@@ -50,6 +61,8 @@ export class SpotifyBackend implements PlaybackBackend {
   private expectedId: string | null = null;
   private context: string[] | undefined;
   private pendingTrack: Track | null = null;
+  private awaitingTrack = false;
+  private supersededIds = new Set<string>();
   private durationMs = 0;
   private playing = false;
   private lastPos = 0;
@@ -64,6 +77,9 @@ export class SpotifyBackend implements PlaybackBackend {
   private endTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
   private failures = 0;
+  private polling = false;
+  private lastDeviceCheckAt = -Infinity;
+  private missingLocal = false;
   private sdkListeners = new Set<(s: SdkStatus, detail?: string) => void>();
 
   constructor() {
@@ -98,7 +114,7 @@ export class SpotifyBackend implements PlaybackBackend {
 
   // ---- state ingestion ------------------------------------------------------------------
   private emit(buffering = false) {
-    this.ev?.state({ playing: this.playing, buffering, positionMs: this.clock.position(), durationMs: this.durationMs, positionSource: this.positionSource });
+    this.ev?.state({ playing: this.playing, buffering, positionMs: this.clock.position(), durationMs: this.durationMs, positionSource: this.positionSource, spotifyOutput: this.browserSelected ? 'browser' : 'active' });
   }
 
   private apply(opts: {
@@ -128,10 +144,13 @@ export class SpotifyBackend implements PlaybackBackend {
 
     // external change (user used another app/device) -> adopt as the current track
     if (id && id !== this.expectedId) {
-      const justLoaded = now - this.loadedAt < 3500 && this.expectedId; // stale state from the previous track
+      const justLoaded = now - this.loadedAt < 3500 && this.awaitingTrack && this.supersededIds.has(id);
       if (!justLoaded) {
+        this.intent++;
         this.expectedId = id;
         this.pendingTrack = null;
+        this.awaitingTrack = false;
+        this.supersededIds.clear();
         const mapped = track ? mapTrack(track) : null;
         this.clock.reset(positionMs, playing);
         this.durationMs = durationMs;
@@ -160,7 +179,7 @@ export class SpotifyBackend implements PlaybackBackend {
     if (result === 'stale') return;
     this.positionSource = opts.fromSdk ? 'sdk' : 'api';
     // A restored session may have queued this same song without starting it. Live telemetry confirms it is already loaded.
-    if (id === this.expectedId) this.pendingTrack = null;
+    if (id === this.expectedId) { this.pendingTrack = null; this.awaitingTrack = false; this.supersededIds.clear(); }
     this.durationMs = durationMs || this.durationMs;
     this.playing = playing;
     this.lastPos = positionMs;
@@ -170,7 +189,8 @@ export class SpotifyBackend implements PlaybackBackend {
   }
 
   private onSdkState(s: SdkState | null, pushed = true) {
-    if (!s || this.disposed || this.commandsInFlight > 0) return;
+    if (this.disposed || this.commandsInFlight > 0) return;
+    if (!s) { if (!this.browserSelected) this.lastDeviceCheckAt = -Infinity; this.schedulePoll(100); return; }
     if (!this.browserSelected && this.activeDeviceId && this.activeDeviceId !== this.sdk.deviceId) return;
     const cur = s.track_window.current_track;
     if (!cur?.id) return;
@@ -210,10 +230,14 @@ export class SpotifyBackend implements PlaybackBackend {
   private async readBrowserPosition(epoch: number, hidden: boolean) {
     const local = await this.sdk.getState();
     if (this.disposed || epoch !== this.clock.epoch || this.commandsInFlight > 0) return this.schedulePoll(400);
+    const firstMissing = !local && !this.missingLocal;
     if (local) {
+      this.missingLocal = false;
       this.onSdkState(local, false);
     } else {
       if (!this.browserSelected) this.activeDeviceId = undefined;
+      if (firstMissing && !this.browserSelected) this.lastDeviceCheckAt = -Infinity;
+      this.missingLocal = true;
       if (this.playing || this.positionSource !== 'waiting') {
         this.playing = false;
         this.positionSource = 'waiting';
@@ -221,26 +245,37 @@ export class SpotifyBackend implements PlaybackBackend {
         this.emit();
       }
     }
-    this.schedulePoll(hidden ? 5000 : 1000);
+    this.schedulePoll(local ? (hidden ? 2000 : FOREGROUND_POLL_MS) : firstMissing && !this.browserSelected ? 100 : hidden ? 5000 : FOREGROUND_POLL_MS);
   }
 
   private async poll() {
+    if (this.disposed || this.polling) return;
+    this.polling = true;
+    try { await this.pollOnce(); }
+    finally { this.polling = false; }
+  }
+
+  private async pollOnce() {
     if (this.disposed) return;
     const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-    let next = hidden ? 10_000 : this.playing ? 3500 : 7000;
+    let next = hidden ? 5000 : FOREGROUND_POLL_MS;
     try {
       const epoch = this.clock.epoch;
+      const browser = this.browserSelected || (this.sdk.deviceId && this.activeDeviceId === this.sdk.deviceId);
       // The browser SDK reports its own position, without a server timestamp or PC clock skew.
-      if (this.browserSelected || (this.sdk.deviceId && this.activeDeviceId === this.sdk.deviceId)) {
+      // Periodically check the active device too: a paused SDK snapshot can survive a transfer to a phone.
+      if (browser && (performance.now() - this.lastDeviceCheckAt < (hidden ? 5000 : FOREGROUND_POLL_MS) || rateLimitedUntil() > Date.now())) {
         await this.readBrowserPosition(epoch, hidden);
         return;
       }
       const t0 = performance.now();
+      this.lastDeviceCheckAt = t0;
       const st = await getPlaybackState();
       const t1 = performance.now();
       if (this.disposed || epoch !== this.clock.epoch || this.commandsInFlight > 0) return this.schedulePoll(400);
       this.failures = 0;
       if (!st || !st.item) {
+        if (browser) { await this.readBrowserPosition(epoch, hidden); return; }
         // nothing playing anywhere
         if (this.playing) {
           this.playing = false;
@@ -257,6 +292,7 @@ export class SpotifyBackend implements PlaybackBackend {
           await this.readBrowserPosition(epoch, hidden);
           return;
         }
+        if (st.device?.id && st.device.id !== this.sdk.deviceId) this.browserSelected = false;
         // how long before receipt was progress_ms true? The formula real use was calibrated against (lib/player/telemetry.ts).
         const wall = Date.now();
         const age = telemetryAgeMs(st.timestamp, wall);
@@ -291,39 +327,47 @@ export class SpotifyBackend implements PlaybackBackend {
 
   // ---- commands --------------------------------------------------------------------------
   async selectBrowser(volume = this.volume, muted = this.muted) {
+    const intent = ++this.intent;
     // Invoke activation before awaiting network work, while still in the click's event path.
     const activation = this.sdk.activate();
     const id = this.sdk.deviceId ?? await this.sdk.start();
     await activation;
     if (!id) throw new SpotifyApiError('Browser player unavailable. Check Premium and reconnect Spotify in Settings.', 'no-device', 404);
     this.clock.bump();
-    await this.command(() => transferPlayback(id, this.playing));
+    if (!await this.command(() => transferPlayback(id, this.playing), intent)) return;
     this.browserSelected = true;
     this.activeDeviceId = id;
+    this.lastDeviceCheckAt = performance.now();
     this.setVolume(volume, muted);
     this.schedulePoll(100);
   }
 
   followActiveDevice() {
+    this.intent++;
     this.browserSelected = false;
     this.activeDeviceId = undefined;
+    this.lastDeviceCheckAt = -Infinity;
     this.clock.bump();
     this.schedulePoll(100);
   }
 
-  private async pickDevice(): Promise<string | undefined> {
+  private async pickDevice(intent: number): Promise<string | undefined> {
     if (this.browserSelected) {
       const id = this.sdk.deviceId ?? await this.sdk.start();
+      if (intent !== this.intent) return undefined;
       if (!id) throw new SpotifyApiError('The browser player is offline. Reconnect in Settings.', 'no-device', 404);
       return id;
     }
     const devices: SpotifyDevice[] = await getDevices();
+    if (intent !== this.intent) return undefined;
     const active = devices.find((d) => d.is_active && d.id && !d.is_restricted);
     if (active?.id) return active.id;
     const sdkId = this.sdk.deviceId ?? (await this.sdk.start());
+    if (intent !== this.intent) return undefined;
     if (sdkId) {
       await this.sdk.activate();
-      await transferPlayback(sdkId, false).catch(() => undefined);
+      if (intent !== this.intent) return undefined;
+      if (!await this.command(() => transferPlayback(sdkId, false), intent)) return undefined;
       return sdkId;
     }
     const first = devices.find((d) => d.id && !d.is_restricted);
@@ -333,26 +377,34 @@ export class SpotifyBackend implements PlaybackBackend {
 
   async load(track: Track, opts: LoadOptions) {
     if (!track.providerTrackId) return;
+    const intent = ++this.intent;
+    if (this.expectedId && this.expectedId !== track.providerTrackId) this.supersededIds.add(this.expectedId);
+    if (this.supersededIds.size > 20) this.supersededIds.delete(this.supersededIds.values().next().value!);
     this.expectedId = track.providerTrackId;
+    this.awaitingTrack = true;
     this.context = opts.spotifyContext;
     this.durationMs = track.durationMs;
     this.loadedAt = Date.now();
     this.clock.reset(opts.startMs ?? 0, false);
     this.playing = false;
+    this.pendingTrack = null;
     if (!opts.autoplay) {
       // Spotify cannot "cue" a track without starting it: remember it and start on play().
       this.pendingTrack = track;
       this.emit();
       return;
     }
-    await this.startTrack(track, opts.startMs ?? 0);
+    await this.startTrack(track, opts.startMs ?? 0, intent);
   }
 
-  private async startTrack(track: Track, startMs: number) {
+  private async startTrack(track: Track, startMs: number, intent: number) {
+    const context = this.context;
     try {
       await this.sdk.activate();
-      const device = await this.pickDevice();
-      await this.command(() => playTrackUri(track.providerTrackId!, device, startMs, this.context));
+      if (intent !== this.intent || this.disposed) return;
+      const device = await this.pickDevice(intent);
+      if (intent !== this.intent || this.disposed) return;
+      if (!await this.command(() => playTrackUri(track.providerTrackId!, device, startMs, context), intent)) return;
       this.pendingTrack = null;
       this.activeDeviceId = device;
       this.setVolume(this.volume, this.muted);
@@ -360,9 +412,9 @@ export class SpotifyBackend implements PlaybackBackend {
       this.playing = true;
       this.clock.reset(startMs, true);
       this.emit(true);
-      this.schedulePoll(900);
+      this.schedulePoll(FOREGROUND_POLL_MS);
     } catch (e) {
-      this.fail(e);
+      if (intent === this.intent && !this.disposed) this.fail(e);
     }
   }
 
@@ -372,41 +424,44 @@ export class SpotifyBackend implements PlaybackBackend {
   }
 
   async play() {
+    const intent = ++this.intent;
     try {
-      if (this.pendingTrack) return this.startTrack(this.pendingTrack, this.clock.position());
+      if (this.pendingTrack) return this.startTrack(this.pendingTrack, this.clock.position(), intent);
       await this.sdk.activate();
-      await this.command(() => resumePlayback(this.activeDeviceId));
+      if (!await this.command(() => resumePlayback(this.activeDeviceId), intent)) return;
       this.playing = true;
       this.clock.setPlaying(true);
       this.emit();
-      this.schedulePoll(800);
+      this.schedulePoll(FOREGROUND_POLL_MS);
     } catch (e) {
-      this.fail(e);
+      if (intent === this.intent && !this.disposed) this.fail(e);
     }
   }
 
   async pause() {
+    const intent = ++this.intent;
     try {
-      await this.command(() => pausePlayback(this.activeDeviceId));
+      if (!await this.command(() => pausePlayback(this.activeDeviceId), intent)) return;
       this.playing = false;
       this.clock.setPlaying(false);
       this.emit();
-      this.schedulePoll(800);
+      this.schedulePoll(FOREGROUND_POLL_MS);
     } catch (e) {
-      this.fail(e);
+      if (intent === this.intent && !this.disposed) this.fail(e);
     }
   }
 
   async seek(positionMs: number) {
+    const intent = ++this.intent;
     this.clock.reset(positionMs, this.playing);
     this.lastPos = positionMs;
     this.emit();
     if (this.pendingTrack) return;
     try {
-      await this.command(() => seekPlayback(positionMs, this.activeDeviceId));
-      this.schedulePoll(1200);
+      if (!await this.command(() => seekPlayback(positionMs, this.activeDeviceId), intent)) return;
+      this.schedulePoll(FOREGROUND_POLL_MS);
     } catch (e) {
-      this.fail(e);
+      if (intent === this.intent && !this.disposed) this.fail(e);
     }
   }
 
@@ -430,6 +485,8 @@ export class SpotifyBackend implements PlaybackBackend {
   }
 
   stop() {
+    this.intent++;
+    this.clock.bump();
     this.disposed = true;
     if (this.pollTimer) clearTimeout(this.pollTimer);
     if (this.endTimer) clearTimeout(this.endTimer);

@@ -9,7 +9,7 @@ import path from 'node:path';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { FEATURE_KINDS, featureSchemas, fingerprint, fingerprints, type FeatureKind, type IndexEntry, type IndexStats, type PutBody, type SongMeta } from '../index/types';
 import { hasTempo } from '../analysis/types';
-import { ftsQuery, HIT_CLOSE, HIT_OPEN, markTerms, queryTerms, searchableLines, type LyricHit, type SavedLine, type SavedLineInput } from '../lyrics/search';
+import { foldSearchText, ftsQuery, HIT_CLOSE, HIT_OPEN, markTerms, queryTerms, searchableLines, type LyricHit, type SavedLine, type SavedLineInput } from '../lyrics/search';
 
 const SCHEMA_VERSION = 2;
 
@@ -284,8 +284,9 @@ export const songIndex = {
     } else {
       const terms = queryTerms(q);
       if (!terms.length) return [];
-      const where = terms.map(() => "l.text LIKE ? ESCAPE '\\'").join(' AND ');
-      const args = terms.map((t) => `%${t.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+      s.db.function('lyric_fold', { deterministic: true }, value => foldSearchText(String(value ?? '')));
+      const where = terms.map(() => "lyric_fold(l.text) LIKE ? ESCAPE '\\'").join(' AND ');
+      const args = terms.map((t) => `%${foldSearchText(t).replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
       rows = (s.db.prepare(`SELECT l.key, l.idx, l.ms, l.text, l.text AS snip, so.title, so.artists FROM lyric_lines l LEFT JOIN songs so ON so.key = l.key WHERE ${where} ORDER BY so.plays DESC LIMIT ?`).all(...args, n) as Row[]).map((r) => ({ ...r, snip: markTerms(r.text, terms) }));
     }
     return rows.map((r) => ({ key: r.key, title: r.title ?? 'Unknown song', artists: r.artists ? (JSON.parse(r.artists) as string[]) : [], idx: Number(r.idx), ms: r.ms === null ? null : Number(r.ms), text: r.text, snippet: r.snip }));

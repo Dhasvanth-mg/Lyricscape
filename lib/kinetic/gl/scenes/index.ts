@@ -2,7 +2,9 @@
 import type { TurboStyleId } from '../../turbo';
 import { drawAcidScene } from './acid';
 import { drawAsciiScene } from './ascii';
+import { drawMessagesScene } from './messages';
 import { drawNebulaScene } from './nebula';
+import { drawPosterScene } from './poster';
 import { drawSketchScene } from './sketch';
 import { drawTerminalScene } from './terminal';
 import { drawSketchCardsScene } from '../../../styles/sketch-cards/scene';
@@ -34,6 +36,10 @@ export function drawScene(style: TurboStyleId, h: SceneHost): SceneFx {
       return drawAcidScene(h);
     case 'ascii':
       return drawAsciiScene(h);
+    case 'poster':
+      return drawPosterScene(h);
+    case 'messages':
+      return drawMessagesScene(h);
     default:
       h.clear('#000000');
       return {};

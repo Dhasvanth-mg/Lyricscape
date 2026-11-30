@@ -8,6 +8,7 @@ export type BackendState = {
   positionMs: number;
   durationMs: number;
   positionSource?: 'sdk' | 'api' | 'waiting';
+  spotifyOutput?: 'active' | 'browser';
 };
 
 export type BackendEvents = {

@@ -95,6 +95,8 @@ class PlayerController {
   private tabId = Math.random().toString(36).slice(2);
   private channel: BroadcastChannel | null = null;
   private inited = false;
+  private onSpotifyAuth = () => this.syncSpotifyConnection();
+  private onBeforeUnload = () => this.saveSessionNow();
 
   // ---- lifecycle ------------------------------------------------------------------------
   init() {
@@ -103,8 +105,8 @@ class PlayerController {
     bindController(this);
     this.restoreSession();
     this.syncSpotifyConnection();
-    window.addEventListener('lyricscape:spotify-auth', () => this.syncSpotifyConnection());
-    window.addEventListener('beforeunload', () => this.saveSessionNow());
+    window.addEventListener('lyricscape:spotify-auth', this.onSpotifyAuth);
+    window.addEventListener('beforeunload', this.onBeforeUnload);
 
     if ('BroadcastChannel' in window) {
       this.channel = new BroadcastChannel('lyricscape-player');
@@ -112,11 +114,26 @@ class PlayerController {
         // another tab started *local* playback: don't talk over it
         if (e.data?.type === 'playing' && e.data.tab !== this.tabId && get().status === 'playing' && this.active?.kind === 'local') {
           void this.pause();
-          set({ notice: 'Paused: Lyricscape started playing in another tab.' });
+          set({ notice: 'Paused: whohasaux started playing in another tab.' });
         }
       };
     }
     this.setupMediaSession();
+  }
+
+  /** Release this tab's players on a development reload without pausing a different Spotify device. */
+  dispose() {
+    this.loadSeq++;
+    this.local?.dispose();
+    this.spotify?.dispose();
+    this.channel?.close();
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.anchor?.pause();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('lyricscape:spotify-auth', this.onSpotifyAuth);
+      window.removeEventListener('beforeunload', this.onBeforeUnload);
+    }
+    this.inited = false;
   }
 
   private backendFor(track: Track): PlaybackBackend {
@@ -154,7 +171,7 @@ class PlayerController {
           if (cur.status === 'error' || cur.status === 'unavailable') status = cur.status;
           else status = s.buffering ? 'buffering' : s.playing ? 'playing' : 'paused';
         }
-        set({ status, positionMs: s.positionMs, durationMs: s.durationMs || cur.durationMs, ...(kind === 'spotify' ? { spotify: { ...cur.spotify, positionSource: s.positionSource ?? 'waiting' } } : {}) });
+        set({ status, positionMs: s.positionMs, durationMs: s.durationMs || cur.durationMs, ...(kind === 'spotify' ? { following: (s.spotifyOutput ?? cur.spotify.output) === 'active', spotify: { ...cur.spotify, positionSource: s.positionSource ?? 'waiting', output: s.spotifyOutput ?? cur.spotify.output } } : {}) });
         if (s.playing && kind === 'local') this.channel?.postMessage({ type: 'playing', tab: this.tabId });
         this.scheduleSave();
         this.updateMediaSessionPosition();
@@ -219,7 +236,7 @@ class PlayerController {
     }
     this.active = this.spotify;
     // stop local audio if it was playing: Spotify now owns playback
-    if (this.local && !this.local.audio.paused) void this.local.pause();
+    if (this.local) void this.local.pause();
     set({
       queue: q,
       track: t,
@@ -255,6 +272,7 @@ class PlayerController {
     const seq = ++this.loadSeq;
     const backend = this.backendFor(track);
     if (this.active && this.active !== backend) await this.active.pause().catch(() => undefined);
+    if (seq !== this.loadSeq) return;
     this.active = backend;
     if (backend.kind === 'spotify') this.ensureSpotifyFollowing();
     set({
@@ -509,7 +527,7 @@ class PlayerController {
 
   /**
    * The in-browser Spotify player plays from Spotify's own hidden frame, and the browser shows the media info of whichever frame
-   * is playing: Windows' media popup (and the lock screen, headsets, Bluetooth cars) then showed just "Lyricscape" with no song.
+   * is playing: Windows' media popup (and the lock screen, headsets, Bluetooth cars) then showed just "whohasaux" with no song.
    * A silent loop on our own page while Spotify plays in this tab makes this page the media owner, so the title, artist and cover
    * set in updateMediaSession are what the system shows. It plays silence only: no Spotify audio is touched.
    */
@@ -563,7 +581,10 @@ class PlayerController {
   }
 }
 
+const playerOwner = globalThis as typeof globalThis & { __lyricscapePlayer?: PlayerController };
+if (typeof window !== 'undefined') playerOwner.__lyricscapePlayer?.dispose();
 export const player = new PlayerController();
+if (typeof window !== 'undefined') playerOwner.__lyricscapePlayer = player;
 
 let silentUrl: string | null = null;
 /** One second of 8 kHz 8-bit mono silence as a WAV blob URL. */

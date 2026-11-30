@@ -365,6 +365,20 @@ describe('LocalBackend position', () => {
     expect(b.positionMs()).toBeLessThan(200_000);
   });
 
+  it('does not restart local audio when a delayed context resume finishes after pause or disposal', async () => {
+    const { LocalBackend } = await import('@/lib/player/backends/local');
+    for (const dispose of [false, true]) {
+      const b = new LocalBackend();
+      let resume!: () => void;
+      vi.spyOn(b as unknown as { ensureContext(): Promise<void> }, 'ensureContext').mockImplementation(() => new Promise<void>(resolve => { resume = resolve; }));
+      const playing = b.play();
+      if (dispose) b.dispose(); else await b.pause();
+      resume();
+      await playing;
+      expect(b.audio.paused).toBe(true);
+    }
+  });
+
   it('uses the audio stack output latency when there is one, and 0 when there is none', async () => {
     const { LocalBackend } = await import('@/lib/player/backends/local');
     const b = new LocalBackend();

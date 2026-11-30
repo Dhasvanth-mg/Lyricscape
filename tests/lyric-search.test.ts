@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { GET as search } from '@/app/api/lyrics/search/route';
 import { DELETE as unsave, GET as listSaved, POST as save } from '@/app/api/saved-lines/route';
 import { songIndex } from '@/lib/server/songIndex';
-import { ftsQuery, HIT_CLOSE, HIT_OPEN, queryTerms, searchableLines, snippetParts } from '@/lib/lyrics/search';
+import { foldSearchText, ftsQuery, HIT_CLOSE, HIT_OPEN, queryTerms, searchableLines, snippetParts } from '@/lib/lyrics/search';
 
 let dir = '';
 beforeAll(() => {
@@ -28,6 +28,10 @@ const putSong = (key: string, title: string, lrc: string) => songIndex.put(key, 
 const q = async (s: string) => (await (await search(new Request(`http://x/api/lyrics/search?q=${encodeURIComponent(s)}`))).json()) as { available: boolean; hits: { key: string; title: string; ms: number | null; text: string; snippet: string }[] };
 
 describe('lyric search (pure parts)', () => {
+  it('folds composed and decomposed Latin accents without dropping Indic vowel marks', () => {
+    expect(foldSearchText('CAFÉ cafe\u0301')).toBe('cafe cafe');
+    expect(foldSearchText('கண்ணே तेरा')).toBe('கண்ணே तेरा');
+  });
   it('turns lyrics into searchable lines with start times', () => {
     expect(searchableLines('[00:01.00] hello there\n[00:03.50] <00:03.50>big <00:04.00>world')).toEqual([
       { idx: 0, ms: 1000, text: 'hello there' },

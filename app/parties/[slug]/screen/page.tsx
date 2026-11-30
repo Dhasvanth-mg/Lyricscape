@@ -58,7 +58,7 @@ function Slideshow({ media }: { media: MediaDto[] }) {
     return (
       <div className="flex h-full items-center justify-center text-center">
         <div>
-          <p className="font-display text-6xl uppercase">Scan to add photos</p>
+          <p className="text-5xl font-extrabold tracking-tight">Scan to add photos</p>
           <p className="mt-3 text-2xl text-ink-300">Approved photos and videos show up here live.</p>
         </div>
       </div>
@@ -72,7 +72,7 @@ function Slideshow({ media }: { media: MediaDto[] }) {
       ) : (
         <video key={current.id} ref={videoRef} src={current.url} autoPlay muted playsInline onEnded={next} className="absolute inset-0 h-full w-full object-contain" />
       )}
-      <div className="absolute bottom-6 left-6 rounded-full bg-black/60 px-4 py-2 text-lg backdrop-blur">
+      <div className="absolute bottom-6 left-6 rounded bg-black/60 px-4 py-2 text-lg">
         {fresh === current.id && <span className="mr-2 font-bold text-signal">NEW</span>}
         {current.uploaderName}
       </div>
@@ -118,14 +118,14 @@ function Screen({ slug }: { slug: string }) {
     <div className={clsx('fixed inset-0 grid grid-cols-[1fr_minmax(340px,28vw)] bg-ink-950 text-bone', chromeHidden && 'cursor-none')} data-testid="big-screen">
       <div className="relative min-w-0">
         <Slideshow media={snap.media.filter((m) => m.status === 'approved')} />
-        <div className="absolute top-6 left-6 rounded-full bg-black/60 px-5 py-2 font-display text-3xl tracking-wide uppercase backdrop-blur">{snap.event.title}</div>
+        <div className="absolute top-6 left-6 rounded bg-black/60 px-5 py-2 font-display text-3xl tracking-wide uppercase">{snap.event.title}</div>
       </div>
       <aside className="flex min-h-0 flex-col gap-6 border-l border-ink-800 bg-ink-900 p-6">
         <section>
-          <p className="mb-1 font-mono text-xs tracking-[0.2em] text-signal uppercase">Now playing</p>
+          <p className="mb-1 text-lg text-signal">Now playing</p>
           {snap.nowPlaying ? (
             <>
-              <p className="font-display text-5xl leading-none tracking-wide uppercase">{snap.nowPlaying.track.title}</p>
+              <p className="text-4xl leading-tight font-extrabold tracking-tight">{snap.nowPlaying.track.title}</p>
               <p className="mt-2 text-xl text-ink-200">{snap.nowPlaying.track.artists.join(', ')}</p>
             </>
           ) : (
@@ -133,12 +133,12 @@ function Screen({ slug }: { slug: string }) {
           )}
         </section>
         <section className="min-h-0 flex-1 overflow-hidden">
-          <p className="mb-2 font-mono text-xs tracking-[0.2em] text-ink-300 uppercase">Up next</p>
+          <p className="mb-2 text-lg text-ink-300">Up next</p>
           <ol className="space-y-3">
             {upNext.length === 0 && <li className="text-ink-400">Scan the code to suggest a song</li>}
             {upNext.map((r, i) => (
               <li key={r!.id} className="flex items-baseline gap-3">
-                <span className="font-display text-2xl text-ink-500">{i + 1}</span>
+                <span className="text-xl text-ink-500 font-bold tracking-tight">{i + 1}</span>
                 <span className="min-w-0">
                   <span className="block truncate text-xl font-semibold">{r!.track.title}</span>
                   <span className="block truncate text-sm text-ink-300">
@@ -150,7 +150,7 @@ function Screen({ slug }: { slug: string }) {
           </ol>
         </section>
         {joinLink && (
-          <section className="flex items-center gap-4 rounded-2xl bg-white p-3 text-ink-950">
+          <section className="flex items-center gap-4 rounded-md bg-white p-3 text-ink-950">
             <QrImage url={joinLink} size={132} />
             <p className="text-lg leading-tight font-bold">
               Scan to join,
@@ -160,7 +160,7 @@ function Screen({ slug }: { slug: string }) {
           </section>
         )}
         <div className="flex items-center justify-between text-xs text-ink-400">
-          <span className={connected ? 'text-aqua' : ''}>{connected ? '● live' : '○ reconnecting'}</span>
+          <span className={connected ? 'text-ok' : ''}>{connected ? '● live' : '○ reconnecting'}</span>
           <button
             className={clsx('inline-flex items-center gap-1 transition-opacity', chromeHidden && 'opacity-0')}
             onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void document.documentElement.requestFullscreen())}
@@ -178,7 +178,7 @@ function Message({ title, body }: { title: string; body: string }) {
   return (
     <div className="flex min-h-dvh items-center justify-center p-8 text-center">
       <div>
-        <p className="font-display text-5xl uppercase">{title}</p>
+        <p className="text-4xl font-extrabold tracking-tight">{title}</p>
         <p className="mt-3 text-ink-300">{body}</p>
       </div>
     </div>

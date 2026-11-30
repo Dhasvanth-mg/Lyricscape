@@ -20,6 +20,8 @@ export const FROM_TURBO: Record<TurboStyleId, Style15Id> = {
   liquid: 'liquid-light-show',
   acid: 'sketch-cards', // its creatures moved into Sketch Cards' creature break
   nebula: 'nocturne', // "Lyrics app": its rolling column layout moves to Nocturne
+  poster: 'konstrukt', // Grunge posters: big type set as a poster per phrase; not in the D-05 table yet
+  messages: 'screenlife', // Messages: a chat thread on a laptop screen; not in the D-05 table yet
 };
 
 /** Classic styles and art directions (lib/kinetic/types.ts STYLE_IDS). `custom` is Studio customisation, not a style: null. */

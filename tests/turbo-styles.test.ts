@@ -13,8 +13,8 @@ const vis = songVisual({ track, doc: parseLrc('[00:02.00] a b c d\n[00:06.00] e 
 const look = vis.resolved.look;
 
 describe('turbo styles', () => {
-  it('has six, each described; all but liquid light are reference scenes', () => {
-    expect(TURBO_STYLE_IDS).toHaveLength(6);
+  it('has eight, each described; all but liquid light are reference scenes', () => {
+    expect(TURBO_STYLE_IDS).toHaveLength(8);
     for (const id of TURBO_STYLE_IDS) {
       expect(isTurboStyle(id)).toBe(true);
       expect(TURBO_STYLES[id].label).toBeTruthy();
@@ -22,7 +22,7 @@ describe('turbo styles', () => {
       expect(isSceneStyle(id)).toBe(id !== 'liquid');
     }
     expect(isTurboStyle('neon')).toBe(false);
-    expect(new Set(TURBO_STYLE_IDS.map((i) => TURBO_STYLES[i].label)).size).toBe(6);
+    expect(new Set(TURBO_STYLE_IDS.map((i) => TURBO_STYLES[i].label)).size).toBe(8);
   });
 
   it('only the key changes with the style; colours, palette and layout are the direction’s; motion caps hold', () => {
@@ -35,7 +35,7 @@ describe('turbo styles', () => {
       expect(t.layout).toEqual(look.layout);
       expect(t.motion.intensity).toBeLessThanOrEqual(2);
     }
-    expect(keys.size).toBe(6);
+    expect(keys.size).toBe(8);
   });
 
   it('the stage plan stays in range for every mood', () => {

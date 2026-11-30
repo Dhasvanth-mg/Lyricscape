@@ -1,47 +1,75 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Anton', 'Archivo Variable', Impact, sans-serif;
   --font-wide: 'Archivo Variable', 'Inter Variable', sans-serif;
   --font-serif: 'DM Serif Display', Georgia, serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 
-  --color-ink-950: #08080a;
-  --color-ink-900: #0d0d10;
-  --color-ink-850: #121216;
-  --color-ink-800: #17171c;
-  --color-ink-700: #212128;
-  --color-ink-600: #2e2e37;
-  --color-ink-500: #4a4a56;
-  --color-ink-400: #7a7a88;
-  --color-ink-300: #a7a7b4;
-  --color-ink-200: #d2d2da;
-  --color-bone: #f4efe6;
-  --color-signal: #ff3d71;
-  --color-signal-dim: #b82a52;
-  --color-sun: #ffd23f;
-  --color-aqua: #19e3d4;
+  /* whohasaux: jukebox black with a red-paint accent. Neutrals carry a faint red undertone so greys never read blue next to the red. */
+  --color-ink-950: #0a0708;
+  --color-ink-900: #110c0d;
+  --color-ink-850: #171112;
+  --color-ink-800: #1e1718;
+  --color-ink-700: #2a2022;
+  --color-ink-600: #3b2e30;
+  --color-ink-500: #5c4b4e;
+  --color-ink-400: #937f82;
+  --color-ink-300: #bcaaad;
+  --color-ink-100: #efe6e6;
+  --color-ink-200: #e0d4d5;
+  --color-bone: #f7efea;
+  /* brand red: text-signal on ink-950 is 5.4:1; white on bg-signal is large/bold text only (3.7:1) */
+  --color-signal: #ff2b3a;
+  --color-signal-hi: #ff5a66;
+  --color-signal-dim: #b3141f;
+  --color-signal-deep: #6e0a11;
+  /* chrome-gold highlight (selection, "duplicate", map pick) */
+  --color-sun: #ffc93d;
+  /* success / live / approved: a mint that stays clear of both the brand red and Spotify green */
+  --color-ok: #4fe0b0;
   --color-spotify: #1ed760;
+  --color-danger: #f15e4f;
 
-  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /* Shape: 4px controls, 8px cards, pills for buttons and fields. */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 12px;
+
+  /* Elevation from the spec (cards, menus, popovers). */
+  --shadow-card: 0 0 10px 0 rgb(0 0 0 / 0.3);
+  --shadow-menu: 0 8px 24px 0 rgb(0 0 0 / 0.5);
+  --shadow-float: 0 4px 60px 0 rgb(0 0 0 / 0.5);
+
+  /* Motion from the spec. */
+  --ease-spring: cubic-bezier(0.3, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.3, 0, 0.4, 1);
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+
+  --color-line: #1d1d23;
+
+  --animate-rise: rise 0.15s ease-out both;
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(10px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
 :root {
   color-scheme: dark;
-  --player-h: 76px;
-  --nav-h: 60px;
+  --player-h: 72px;
+  --nav-h: 56px;
+  --top-h: 52px;
 }
 
 html,
@@ -50,6 +78,7 @@ body {
   background: var(--color-ink-950);
   color: var(--color-bone);
   font-family: var(--font-sans);
+  font-size: 14px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -61,13 +90,12 @@ body {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-ink-600) transparent;
+  scrollbar-color: var(--color-ink-500) transparent;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-aqua);
+  outline: 2px solid var(--color-signal-hi);
   outline-offset: 2px;
-  border-radius: 6px;
 }
 
 button {
@@ -88,7 +116,7 @@ button:disabled {
   }
 }
 
-/* range inputs: slim, branded */
+/* range inputs: thin, square */
 input[type='range'].seek {
   -webkit-appearance: none;
   appearance: none;
@@ -97,49 +125,39 @@ input[type='range'].seek {
   width: 100%;
 }
 input[type='range'].seek::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 99px;
+  height: 3px;
   background: linear-gradient(to right, var(--fill, var(--color-bone)) var(--pct, 0%), var(--color-ink-600) var(--pct, 0%));
 }
 input[type='range'].seek::-moz-range-track {
-  height: 4px;
-  border-radius: 99px;
+  height: 3px;
   background: var(--color-ink-600);
 }
 input[type='range'].seek::-moz-range-progress {
-  height: 4px;
-  border-radius: 99px;
+  height: 3px;
   background: var(--fill, var(--color-bone));
 }
 input[type='range'].seek::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
-  margin-top: -4px;
-  border-radius: 50%;
+  width: 3px;
+  height: 13px;
+  margin-top: -5px;
+  border-radius: 0;
   background: var(--color-bone);
   border: none;
   opacity: 0;
   transition: opacity 0.15s;
+}
+input[type='range'].seek:hover::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--fill-hover, var(--color-signal)) var(--pct, 0%), var(--color-ink-500) var(--pct, 0%));
 }
 input[type='range'].seek:hover::-webkit-slider-thumb,
 input[type='range'].seek:focus-visible::-webkit-slider-thumb {
   opacity: 1;
 }
 input[type='range'].seek::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
+  width: 3px;
+  height: 13px;
+  border-radius: 0;
   background: var(--color-bone);
   border: none;
-}
-
-.grain::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.07;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }

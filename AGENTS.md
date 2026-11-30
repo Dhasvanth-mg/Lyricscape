@@ -5,7 +5,7 @@ product spec in `docs/original-product-spec.md` (sections 14 and P), **this file
 
 ## 1. What this project is
 
-Lyricscape is a music player with expressive kinetic lyrics, a listening map, and collaborative parties with auto-made recaps. It is **local-first**:
+whohasaux (whohasaux.com, formerly Lyricscape; the repository and internal ids keep the old name) is a music player with expressive kinetic lyrics, a listening map, and collaborative parties with auto-made recaps. It is **local-first**:
 it runs on one machine with no Supabase, Vercel or cloud service. Data lives in `.data/`. Those cloud pieces are planned, not wired; the repository
 boundaries in `lib/server/*.ts` are where they plug in. Do not add cloud dependencies unless the owner asks.
 
@@ -31,7 +31,7 @@ Run it: `pnpm go` (installs if needed, starts, opens the browser) or `start.bat`
 - **Feature tracking:** maintain `docs/feature-tracker.md` as the separate record of requested features. At the start of every user request, before implementation, add or update its scope, status, acceptance criteria and remaining work. Before the final response, update it again with what was built, verification results, limitations and outstanding work. Preserve unfinished requests when new messages arrive. Do not mark implementation as verified without evidence. A message received during ongoing work also requires a start update and an outcome update when handled.
 
 - **Commits:** write clear messages describing what changed and why. **No attribution or "Co-authored-by" or "Generated with" lines** in commit messages or PR descriptions.
-- **Do not push** (or open PRs, or enable auto-merge) unless the owner asks. They sometimes say "commit and push"; that approval covers that moment only.
+- **Push early and often** (owner's rule, 2026-11-09). Commit and push to your working branch as frequently as possible: after every meaningful, working step, not only at the end, so nothing is lost if a session or machine goes away. Push only commits that typecheck and lint. Work on a feature branch and open a draft PR for it; never push to `main` directly, force-push, or enable auto-merge, and merging stays the owner's call.
 - **Stay in scope.** Do the task asked. Mention adjacent problems instead of silently fixing them, unless trivial and in the same file.
 - **Plain language** in your replies: say what was done and what was verified. Lead with the result.
 - The owner's reference materials (clips, links) are in their own folders, not in the repo. `.ref/` and `.claude/` are local scratch folders and are untracked: never commit them.
@@ -82,8 +82,8 @@ Do not leave a dev server or headless browser running when you finish, unless th
 - `lib/kinetic/*` the visual engine:
   - `frame.ts` pure `computeFrame` -> `Frame`. Entrances, exits, line effects, layout (including right-to-left mirroring) live here.
   - `render.ts` the **Clean** renderer (Canvas 2D). `gl/renderer.ts` the **Turbo** renderer (WebGL2). Both draw the same `Frame`. `stageRenderer.ts` is the interface and factory (Turbo falls back to Clean on a fresh canvas when WebGL2 is missing or the context is lost).
-  - `turbo.ts` the Turbo styles registry (`liquid` plus five scenes) and `turboLook`. **`docs/turbo-styles.md` explains every style in detail (what it looks like, how it is built, its timings and tunables, how to add one): read it before touching a scene.**
-  - `gl/scenes/*` the five reference scenes: `terminal.ts` (code screens), `sketch.ts` (sketch cards), `nebula.ts` (lyrics app), `acid.ts` (acid grain), `ascii.ts` (ASCII window; picture chosen from the song by `subject.ts`). A scene is a pure function `(host) -> SceneFx`; the host (built in `gl/renderer.ts`) offers sprites, shapes, full-screen shader passes and the ASCII pass.
+  - `turbo.ts` the Turbo styles registry (`liquid` plus seven scenes) and `turboLook`. **`docs/turbo-styles.md` explains every style in detail (what it looks like, how it is built, its timings and tunables, how to add one): read it before touching a scene.**
+  - `gl/scenes/*` the seven reference scenes: `terminal.ts` (code screens), `sketch.ts` (sketch cards), `nebula.ts` (lyrics app), `acid.ts` (acid grain), `ascii.ts` (ASCII window; picture chosen from the song by `subject.ts`), `poster.ts` (grunge posters, plan in `posterPlan.ts`), `messages.ts` (chat bubbles on a laptop, plan in `messagesPlan.ts`). A scene is a pure function `(host) -> SceneFx`; the host (built in `gl/renderer.ts`) offers sprites, shapes, full-screen shader passes and the ASCII pass.
   - `gl/shaders.ts` and `gl/scenes/shaders.ts` GLSL ES 3.00 sources. `modes.ts` Clean/Turbo definitions and principles.
 - `lib/analysis/*` audio analysis (FFT, onset strength, tempo and beat tracking; a streaming `FeatureTrack` that works on a decoded file or on a live capture; `capture.ts` tab-audio listening; `indexer.ts` decides what to learn for the song that is playing). `lib/index/*` and `lib/server/songIndex.ts` the **song index**: a SQLite database (`node:sqlite`, Node 22.5+) in `~/.lyricscape` (not in the project folder: see docs/architecture.md) holding derived data per song (audio features, cover colours, a copy of the lyrics) so nothing is worked out twice. `app/api/index/*` its routes. If SQLite is missing the index reports unavailable and the app carries on.
 - `lib/export/video.ts` lyric-video export (no audio) via WebCodecs; uses the song's own sync offset, not the device delay.
@@ -119,4 +119,14 @@ Do not leave a dev server or headless browser running when you finish, unless th
 
 ## 10. Known gaps (do not pretend these exist)
 
-Cloud adapters (Supabase Auth and Postgres RLS, R2, Inngest); a real Spotify run-through is owner-only (needs their credentials), and that includes **listening to a real Spotify session for tempo** (tab capture was verified on real recorded music; system-audio capture and a real Spotify song were not); multi-user listening rooms and concert memories; Demucs and WhisperX; a screen-reader audit; the five Turbo reference scenes were checked with English lyrics only (Hindi, Tamil and right-to-left lines in them are unchecked); the RTX 5050 and high-refresh displays have not been measured.
+Cloud adapters (Supabase Auth and Postgres RLS, R2, Inngest); a real Spotify run-through is owner-only (needs their credentials), and that includes **listening to a real Spotify session for tempo** (tab capture was verified on real recorded music; system-audio capture and a real Spotify song were not); multi-user listening rooms and concert memories; Demucs and WhisperX; a screen-reader audit; the seven Turbo reference scenes were checked with English lyrics only (Hindi, Tamil and right-to-left lines in them are unchecked); the RTX 5050 and high-refresh displays have not been measured.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

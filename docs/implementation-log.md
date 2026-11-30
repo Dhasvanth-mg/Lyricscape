@@ -2,6 +2,12 @@
 
 Local-first build, no Supabase / Vercel / R2 / Inngest. Everything runs on one machine with `pnpm dev`.
 
+## Quarter-second Spotify observation (2026-11-30)
+
+Changed the shared foreground Spotify observation interval to 250 ms for remote playback, browser SDK sampling and active-device checks, plus confirmation after play/pause/seek/start. Requests remain single-flight, with the delay scheduled after completion. Hidden remote/device checks stay at 5 s, hidden SDK sampling at 2 s, and rate-limit/failure backoff remains authoritative. This changes observation scheduling, not lyric timestamps or playback command ordering. Updated fake-time assertions to prove that a remote skip is absent at 249 ms and present at 250 ms, and that device rechecks retain SDK clock authority. Live Spotify latency is not measured.
+
+Verification: typecheck and lint passed. Fifty-one focused tests passed, including hidden polling and Spotify backoff. Full run: 1023 passed, one skipped and four existing failures (three Windows CLI fixtures, one social ordering assertion), before the final hidden-tab regression test was added. No changes to those unrelated failures. Restarted the local dev server without opening another tab. No commit or push.
+
 ## Verification at the time of writing
 
 | Check | Result |
@@ -19,6 +25,15 @@ The OAuth/PKCE flow, token refresh, error mapping (401/403/404/429) and track ma
 HTTP; the Web Playback SDK and Connect polling have not been exercised against Spotify itself.
 
 ## Milestones
+
+### Turbo scenes 7 and 8: Grunge posters and Messages (2026-11-27)
+
+- Built from six new reference clips after a frame-by-frame study (1, 4 and 10 fps sheets plus full-size key frames) and an analysis of their audio with our own tempo code (`analysePcm`) against the picture cuts (ffmpeg scene detection). The owner asked to leave out the macOS widgets promo and the red promo reel.
+- **Measured on the references:** the three "Earrings" edits: 80.4 / 80.7 BPM; 27 cuts each; cut minus nearest beat median 187-188 ms, cut minus nearest vocal onset median about 40 ms: the edit follows the singing, so `posterPlan` lands each word on its own cue and changes poster when a word does not fit. The messages clip: 126.2 BPM at confidence 1.0, no cuts at all (one hand-held shot).
+- **Grunge posters** (`gl/scenes/poster.ts`, `posterPlan.ts`) and **Messages** (`gl/scenes/messages.ts`, `messagesPlan.ts`); both in the registry, the Studio, export and the auto director (now eight scenes; chorus partners of each other). 10 tests in `tests/poster-messages.test.ts`.
+- **Checked in headless Edge** on the demo song at 1280x720 and 720x1280, intro, start of lines, mid-line, line end and a pause. Portrait needed changes: one word to a row and the illustration under the words (posters), a tighter frame (messages).
+- **Frame cost** (`bench`, Intel Iris Xe, headless Edge, 1280x720, two moments, two runs): posters 1.3-2.5 ms, messages 1.0-1.7 ms (the six older styles 1.0-4.3 ms in the same runs).
+- **Not checked:** non-Latin lyrics in either scene (the poster faces have Latin glyphs only; `toLocaleUpperCase` does nothing for scripts without case), export of a clip in these styles, the RTX 5050.
 
 ### Follow-up: saved sync offsets and direction labels
 
@@ -171,6 +186,22 @@ One resolver (`lib/analysis/tempoSources.ts` `resolveBeatGrid`) picks the beat g
 - `AGENTS.md` holds the rules for AI agents (hard rules, conventions, how to verify visual work, architecture map); `README.md` quick start and "what is built" were updated.
 - Known gaps: the scenes were checked with English lyrics only; the RTX 5050 and high-refresh displays are not measured.
 
+
+## Spotify skip ordering and device following (2026-11-27)
+
+The owner reported delayed song changes and overlapping audio after A → B → C skips, later tracing the leftover audio to the computer's native Spotify application. That live source's root cause is not established. The code investigation found avoidable application races: overlapping async starts, stale device lookups, a blanket 3.5 s track-change guard, an SDK-only polling path that could hide device transfers, and no cleanup of an old controller on development module replacement.
+
+Spotify transport is now serialized and intent-versioned; superseded preparations and completions cannot restore an older requested song. Confirmed tracks adopt subsequent skips immediately. Local audio cancels pending context resumes on pause/disposal, and Spotify takeover pauses even a currently paused local element to invalidate pending work. Browser controller replacement cleans up old players, listeners and timers without sending a remote-device pause. Foreground remote polling is configured at 1500 ms, hidden polling at 5000 ms, SDK sampling at 500 ms, and active-device checks continue about every two seconds during SDK playback. These intervals are not live audible latency measurements. Backoff and single-flight state requests are covered by tests.
+
+Verification: 50 focused playback/lifecycle tests pass. Typecheck, lint and final production build pass, with existing filesystem/security warnings. A full suite passed 932 with one skipped before two additional regression tests. The latest full suite passed 933, skipped one and failed the existing social notification-ordering test, which also failed on the final isolated rerun. Browser rapid-skip and library checks pass: delayed A followed by C never sends B afterward; a paused phone track replaces stale playing browser state and remains selected. Screenshot inspected. An older playback browser check is blocked by an unrelated Settings desktop-helper command overflowing the phone viewport, left unchanged. API/SDK behavior is simulated; native Spotify overlap and live latency need owner verification. No commit or push.
+
+## Library lyric search and saved lines (2026-11-27)
+
+Continued the UI explicitly left unfinished by the earlier lyric-search milestone. Library now searches up to 60 matches across indexed lyrics, highlights the supplied match fragments as text, saves/removes lines after server confirmation, and plays the original recording at a stored timestamp. Untimed lyrics offer song playback. Search requests debounce by 300 ms and are cancelled when superseded/unmounted. Missing original files, unavailable SQLite and request failures have visible states. Saved lines are independent of the index cache and survive page reloads. No scene, lyric timestamp or audio-capture changes.
+
+Shared Zod schemas validate the new client boundary. The existing SQLite fallback did not fold Latin accents, which caused its existing cafe/café test to fail on this Node build without FTS5. A deterministic SQL function now folds Latin accents while retaining Tamil and Hindi vowel marks, without a database migration or rewriting lyric text.
+
+Validation: typecheck, lint and production build pass. Build retains existing filesystem-tracing warnings and reports a Next.js security upgrade warning; dependencies were not changed. Final full suite: 923 passed and one skipped across 52 files. Fifteen focused lyric tests pass. Two Edge browser tests pass for search, stale results, failed saves/removals, persistence after reload, actual demo playback at 12 s, unavailable index and desktop/phone layout. Screenshots inspected. Browser APIs are intercepted for deterministic checks; repository tests use real temporary SQLite. Live Library HTTP 200 verified. Live Spotify playback and missing-file recovery with a real import remain unverified. Earlier social notification ordering failure passed unchanged on isolated and full reruns. No commit or push.
 
 ## Development lyrics, Spotify library and feature tracking (2026-10-27)
 

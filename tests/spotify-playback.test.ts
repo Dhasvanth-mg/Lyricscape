@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SdkEvents, SdkState } from '@/lib/spotify/sdk';
 import { SpotifyBackend } from '@/lib/player/backends/spotify';
+import { SpotifyApiError } from '@/lib/spotify/api';
 
 const mocks = vi.hoisted(() => ({
   devices: vi.fn(), transfer: vi.fn(), play: vi.fn(), pause: vi.fn(), resume: vi.fn(), seek: vi.fn(),
@@ -113,9 +114,9 @@ describe('Spotify browser output and its lyric clock', () => {
     await b.selectBrowser();
     await b.load(track, { autoplay: true });
     vi.setSystemTime(Date.now() + 60_000);
-    await vi.advanceTimersByTimeAsync(900);
+    await vi.advanceTimersByTimeAsync(250);
     expect(b.positionMs()).toBe(40_000);
-    expect(mocks.state).not.toHaveBeenCalled();
+    expect(mocks.state).toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(100);
     expect(b.positionMs()).toBe(40_100);
   });
@@ -154,7 +155,7 @@ describe('Spotify browser output and its lyric clock', () => {
     const held = b.positionMs();
     await vi.advanceTimersByTimeAsync(3000);
     expect(b.positionMs()).toBe(held);
-    expect(mocks.state).not.toHaveBeenCalled();
+    expect(mocks.state).toHaveBeenCalled();
   });
 
   it('resumes the confirmed live track after session restore instead of restarting its saved position', async () => {
@@ -176,7 +177,7 @@ describe('Spotify browser output and its lyric clock', () => {
     expect(b.positionMs()).toBe(40_000);
     expect(states).toHaveBeenLastCalledWith(expect.objectContaining({ positionSource: 'sdk' }));
     await vi.advanceTimersByTimeAsync(1000);
-    expect(mocks.state).toHaveBeenCalledOnce();
+    expect(mocks.state).toHaveBeenCalledTimes(5);
     expect(b.positionMs()).toBe(40_000);
   });
 
@@ -186,11 +187,125 @@ describe('Spotify browser output and its lyric clock', () => {
     mocks.state.mockResolvedValueOnce({ device: { id: 'browser' }, item: local().track_window.current_track, progress_ms: 40_000, is_playing: true, timestamp: Date.now() });
     b.start({ webPlayer: false });
     await vi.advanceTimersByTimeAsync(50);
+    mocks.state.mockResolvedValue({ device: { id: 'phone' }, item: local().track_window.current_track, progress_ms: 60_000, is_playing: true, timestamp: Date.now() });
     mocks.localState.mockResolvedValue(null);
-    await vi.advanceTimersByTimeAsync(1000);
-    mocks.state.mockResolvedValueOnce({ device: { id: 'phone' }, item: local().track_window.current_track, progress_ms: 60_000, is_playing: true, timestamp: Date.now() + 1000 });
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(b.positionMs()).toBe(60_000);
+    await vi.advanceTimersByTimeAsync(650);
+    expect(b.positionMs()).toBeGreaterThanOrEqual(60_000);
     expect(states).toHaveBeenLastCalledWith(expect.objectContaining({ positionSource: 'api' }));
+  });
+
+  it('never starts B when its device lookup finishes after C already started', async () => {
+    let finish!: (devices: unknown) => void;
+    mocks.devices.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const loadingB = b.load({ ...track, providerTrackId: 'b' }, { autoplay: true });
+    await vi.advanceTimersByTimeAsync(0);
+    await b.load({ ...track, providerTrackId: 'c' }, { autoplay: true });
+    finish([{ id: 'phone', is_active: true }]);
+    await loadingB;
+    expect(mocks.play.mock.calls.map(args => args[0])).toEqual(['c']);
+  });
+
+  it('serializes in-flight A then C, skips superseded B and lets pause win last', async () => {
+    let finish!: () => void;
+    mocks.play.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+    const a = b.load(track, { autoplay: true });
+    await vi.advanceTimersByTimeAsync(0);
+    const second = b.load({ ...track, providerTrackId: 'b' }, { autoplay: true });
+    await vi.advanceTimersByTimeAsync(0);
+    const third = b.load({ ...track, providerTrackId: 'c' }, { autoplay: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.play.mock.calls.map(args => args[0])).toEqual(['song']);
+    finish();
+    await Promise.all([a, second, third]);
+    expect(mocks.play.mock.calls.map(args => args[0])).toEqual(['song', 'c']);
+    await b.pause();
+    expect(b.clock.isPlaying()).toBe(false);
+    expect(mocks.pause).toHaveBeenCalledOnce();
+  });
+
+  it('cancels a pending local start when pause is requested before the device lookup returns', async () => {
+    let finish!: (devices: unknown) => void;
+    mocks.devices.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const loading = b.load(track, { autoplay: true });
+    await vi.advanceTimersByTimeAsync(0);
+    await b.pause();
+    finish([{ id: 'phone', is_active: true }]);
+    await loading;
+    expect(mocks.play).not.toHaveBeenCalled();
+    expect(b.clock.isPlaying()).toBe(false);
+  });
+
+  it('adopts a phone-controlled SDK skip immediately after confirming the loaded song', async () => {
+    const external = vi.fn();
+    b.attach({ state: vi.fn(), error: vi.fn(), ended: vi.fn(), external });
+    await b.selectBrowser();
+    await b.load(track, { autoplay: true });
+    mocks.sdkEvents!.state!(local(0));
+    const next = local(0);
+    next.track_window.current_track = { ...next.track_window.current_track, id: 'next', name: 'Next song' };
+    mocks.sdkEvents!.state!(next);
+    expect(external).toHaveBeenCalledWith(expect.objectContaining({ providerTrackId: 'next' }));
+  });
+
+  it('detects a phone transfer even when the browser SDK keeps returning its old snapshot', async () => {
+    const external = vi.fn(); const state = vi.fn();
+    b.attach({ state, error: vi.fn(), ended: vi.fn(), external });
+    await b.selectBrowser();
+    await b.load(track, { autoplay: true });
+    mocks.localState.mockResolvedValue(local(40_000, true));
+    mocks.state.mockResolvedValue({ device: { id: 'phone' }, item: { ...local().track_window.current_track, id: 'phone-song' }, progress_ms: 60_000, is_playing: true, timestamp: Date.now() });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(external).toHaveBeenCalledWith(expect.objectContaining({ providerTrackId: 'phone-song' }));
+    expect(state).toHaveBeenLastCalledWith(expect.objectContaining({ positionSource: 'api', spotifyOutput: 'active' }));
+    expect(b.playsHere()).toBe(false);
+  });
+
+  it('observes a remote skip on the next 250 ms foreground poll', async () => {
+    const external = vi.fn();
+    b.attach({ state: vi.fn(), error: vi.fn(), ended: vi.fn(), external });
+    mocks.state.mockResolvedValue({ device: { id: 'phone' }, item: local().track_window.current_track, progress_ms: 1000, is_playing: true, timestamp: Date.now() });
+    b.start({ webPlayer: false });
+    await vi.advanceTimersByTimeAsync(50);
+    external.mockClear();
+    mocks.state.mockResolvedValue({ device: { id: 'phone' }, item: { ...local().track_window.current_track, id: 'skip' }, progress_ms: 0, is_playing: true, timestamp: Date.now() });
+    await vi.advanceTimersByTimeAsync(249);
+    expect(external).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(external).toHaveBeenCalledWith(expect.objectContaining({ providerTrackId: 'skip' }));
+  });
+
+  it('does not overlap slow playback-state requests', async () => {
+    let finish!: (value: null) => void;
+    mocks.state.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    b.start({ webPlayer: false });
+    await vi.advanceTimersByTimeAsync(50);
+    await (b as unknown as { poll(): Promise<void> }).poll();
+    await (b as unknown as { poll(): Promise<void> }).poll();
+    expect(mocks.state).toHaveBeenCalledOnce();
+    finish(null);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
+  it('keeps Spotify rate-limit backoff despite the faster normal polling interval', async () => {
+    mocks.state.mockRejectedValueOnce(new SpotifyApiError('Slow down', 'rate-limit', 429, 5000));
+    b.start({ webPlayer: false });
+    await vi.advanceTimersByTimeAsync(50);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(mocks.state).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(mocks.state).toHaveBeenCalledTimes(2);
+  });
+
+  it('retains five-second remote checks while the tab is hidden', async () => {
+    vi.stubGlobal('document', { visibilityState: 'hidden', addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    try {
+      mocks.state.mockResolvedValue(null);
+      b.start({ webPlayer: false });
+      await vi.advanceTimersByTimeAsync(50);
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(mocks.state).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(mocks.state).toHaveBeenCalledTimes(2);
+    } finally { vi.unstubAllGlobals(); }
   });
 });

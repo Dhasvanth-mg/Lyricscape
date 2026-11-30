@@ -29,6 +29,8 @@ import type { BackendEvents, BackendErrorKind, LoadOptions, PlaybackBackend } fr
 const kindMap = (k: SpotifyApiError['kind']): BackendErrorKind =>
   k === 'auth' ? 'auth' : k === 'premium' ? 'premium' : k === 'no-device' ? 'device' : k === 'rate-limit' ? 'rate' : k === 'network' ? 'network' : 'generic';
 
+const FOREGROUND_POLL_MS = 250;
+
 export class SpotifyBackend implements PlaybackBackend {
   readonly kind = 'spotify' as const;
   readonly clock = new PlaybackClock();
@@ -243,7 +245,7 @@ export class SpotifyBackend implements PlaybackBackend {
         this.emit();
       }
     }
-    this.schedulePoll(local ? (hidden ? 2000 : 500) : firstMissing && !this.browserSelected ? 100 : 1500);
+    this.schedulePoll(local ? (hidden ? 2000 : FOREGROUND_POLL_MS) : firstMissing && !this.browserSelected ? 100 : hidden ? 5000 : FOREGROUND_POLL_MS);
   }
 
   private async poll() {
@@ -256,13 +258,13 @@ export class SpotifyBackend implements PlaybackBackend {
   private async pollOnce() {
     if (this.disposed) return;
     const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-    let next = hidden ? 5000 : 1500;
+    let next = hidden ? 5000 : FOREGROUND_POLL_MS;
     try {
       const epoch = this.clock.epoch;
       const browser = this.browserSelected || (this.sdk.deviceId && this.activeDeviceId === this.sdk.deviceId);
       // The browser SDK reports its own position, without a server timestamp or PC clock skew.
       // Periodically check the active device too: a paused SDK snapshot can survive a transfer to a phone.
-      if (browser && (performance.now() - this.lastDeviceCheckAt < (hidden ? 5000 : 2000) || rateLimitedUntil() > Date.now())) {
+      if (browser && (performance.now() - this.lastDeviceCheckAt < (hidden ? 5000 : FOREGROUND_POLL_MS) || rateLimitedUntil() > Date.now())) {
         await this.readBrowserPosition(epoch, hidden);
         return;
       }
@@ -410,7 +412,7 @@ export class SpotifyBackend implements PlaybackBackend {
       this.playing = true;
       this.clock.reset(startMs, true);
       this.emit(true);
-      this.schedulePoll(900);
+      this.schedulePoll(FOREGROUND_POLL_MS);
     } catch (e) {
       if (intent === this.intent && !this.disposed) this.fail(e);
     }
@@ -430,7 +432,7 @@ export class SpotifyBackend implements PlaybackBackend {
       this.playing = true;
       this.clock.setPlaying(true);
       this.emit();
-      this.schedulePoll(800);
+      this.schedulePoll(FOREGROUND_POLL_MS);
     } catch (e) {
       if (intent === this.intent && !this.disposed) this.fail(e);
     }
@@ -443,7 +445,7 @@ export class SpotifyBackend implements PlaybackBackend {
       this.playing = false;
       this.clock.setPlaying(false);
       this.emit();
-      this.schedulePoll(800);
+      this.schedulePoll(FOREGROUND_POLL_MS);
     } catch (e) {
       if (intent === this.intent && !this.disposed) this.fail(e);
     }
@@ -457,7 +459,7 @@ export class SpotifyBackend implements PlaybackBackend {
     if (this.pendingTrack) return;
     try {
       if (!await this.command(() => seekPlayback(positionMs, this.activeDeviceId), intent)) return;
-      this.schedulePoll(1200);
+      this.schedulePoll(FOREGROUND_POLL_MS);
     } catch (e) {
       if (intent === this.intent && !this.disposed) this.fail(e);
     }

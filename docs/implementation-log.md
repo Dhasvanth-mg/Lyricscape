@@ -2,6 +2,12 @@
 
 Local-first build, no Supabase / Vercel / R2 / Inngest. Everything runs on one machine with `pnpm dev`.
 
+## Quarter-second Spotify observation (2026-11-30)
+
+Changed the shared foreground Spotify observation interval to 250 ms for remote playback, browser SDK sampling and active-device checks, plus confirmation after play/pause/seek/start. Requests remain single-flight, with the delay scheduled after completion. Hidden remote/device checks stay at 5 s, hidden SDK sampling at 2 s, and rate-limit/failure backoff remains authoritative. This changes observation scheduling, not lyric timestamps or playback command ordering. Updated fake-time assertions to prove that a remote skip is absent at 249 ms and present at 250 ms, and that device rechecks retain SDK clock authority. Live Spotify latency is not measured.
+
+Verification: typecheck and lint passed. Fifty-one focused tests passed, including hidden polling and Spotify backoff. Full run: 1023 passed, one skipped and four existing failures (three Windows CLI fixtures, one social ordering assertion), before the final hidden-tab regression test was added. No changes to those unrelated failures. Restarted the local dev server without opening another tab. No commit or push.
+
 ## Verification at the time of writing
 
 | Check | Result |

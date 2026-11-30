@@ -88,6 +88,8 @@ Priority: **P0** do first (safety, trust, measurement), **P1** high value, **P2*
 
 ### P3. No per-device latency memory and no device-change handling
 
+- **Interval update 2026-11-30:** owner requested 250 ms foreground checks. Remote state, SDK sampling and device rechecks now share that interval, including checks after commands. Single-flight requests, hidden-tab throttling and Spotify backoff remain in place. This supersedes the interval values in the historical update below; live account response latency is not measured.
+
 - **Partial update 2026-11-27:** Spotify active-device observation now continues while the SDK is being used, with roughly two-second foreground device checks and 1.5-second remote polling. Transfers update the output/following state. This addresses stale device following only. Per-output delay memory and calibration remain unbuilt. Timings are configured intervals, not live-account latency measurements.
 - **Evidence:** no `devicechange` listener anywhere in `lib`, `components` or `app`; the device delay is one global value per source (`syncGlobal` in `lib/ui-store.ts`); the Spotify backend tracks `activeDeviceId` but does not key the delay by it.
 - **Impact:** plug in headphones mid-song and lyrics are suddenly early or late; moving between laptop speakers and Bluetooth needs a manual fix each time.

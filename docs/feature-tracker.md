@@ -1,5 +1,12 @@
 # Feature tracker
 
+## Quarter-second Spotify checks (2026-11-30)
+
+- Start: owner requested 250 ms checks instead of 1500 ms. Apply the interval to foreground Spotify state and SDK sampling, retain single-flight requests, hidden-tab throttling and Spotify rate-limit backoff, and verify the scheduler.
+- Outcome: foreground remote state, SDK sampling and active-device rechecks now use a shared 250 ms interval, including checks after start/play/pause/seek. Slow observations finish before the next timer is scheduled. Hidden remote/device checks remain at 5 s, hidden SDK sampling at 2 s, and Spotify rate-limit/failure backoff remains in force. Updated current architecture and implementation notes; no lyric timestamps or transport ordering changed.
+- Verified: typecheck and lint pass. Fifty-one focused playback/clock/lifecycle tests pass, including no remote skip at 249 ms and adoption at 250 ms, continued SDK clock authority during device rechecks, single-flight polling, 429 backoff and five-second hidden polling. The broader run had 1023 passing tests, one skipped and four existing failures (three Windows CLI fixtures in llm-provider and social notification ordering); those areas were unchanged. Live Spotify network/device latency is not measured and is not guaranteed to be 250 ms. Port 3000 had no listener, so restarted the dev server on 127.0.0.1 without opening another browser tab. Changes remain local and uncommitted; no push.
+- Startup note: the first dev-server attempt stopped on the existing Next.js security upgrade reminder. Retrying the same launch continued with the warning; no dependency/security settings were changed.
+
 ## Combine every chat's work into one runnable version (2026-11-27)
 
 - Start: owner asked to look at all edits other chats made and launch the newest version with every feature. Found uncommitted local work (Library lyric search and saved lines; Spotify rapid-skip fixes) and eight unmerged branches on top of `origin/main`.

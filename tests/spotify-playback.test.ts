@@ -114,9 +114,9 @@ describe('Spotify browser output and its lyric clock', () => {
     await b.selectBrowser();
     await b.load(track, { autoplay: true });
     vi.setSystemTime(Date.now() + 60_000);
-    await vi.advanceTimersByTimeAsync(900);
+    await vi.advanceTimersByTimeAsync(250);
     expect(b.positionMs()).toBe(40_000);
-    expect(mocks.state).not.toHaveBeenCalled();
+    expect(mocks.state).toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(100);
     expect(b.positionMs()).toBe(40_100);
   });
@@ -177,7 +177,7 @@ describe('Spotify browser output and its lyric clock', () => {
     expect(b.positionMs()).toBe(40_000);
     expect(states).toHaveBeenLastCalledWith(expect.objectContaining({ positionSource: 'sdk' }));
     await vi.advanceTimersByTimeAsync(1000);
-    expect(mocks.state).toHaveBeenCalledOnce();
+    expect(mocks.state).toHaveBeenCalledTimes(5);
     expect(b.positionMs()).toBe(40_000);
   });
 
@@ -260,7 +260,7 @@ describe('Spotify browser output and its lyric clock', () => {
     expect(b.playsHere()).toBe(false);
   });
 
-  it('observes a remote skip on the next 1.5 second foreground poll', async () => {
+  it('observes a remote skip on the next 250 ms foreground poll', async () => {
     const external = vi.fn();
     b.attach({ state: vi.fn(), error: vi.fn(), ended: vi.fn(), external });
     mocks.state.mockResolvedValue({ device: { id: 'phone' }, item: local().track_window.current_track, progress_ms: 1000, is_playing: true, timestamp: Date.now() });
@@ -268,7 +268,9 @@ describe('Spotify browser output and its lyric clock', () => {
     await vi.advanceTimersByTimeAsync(50);
     external.mockClear();
     mocks.state.mockResolvedValue({ device: { id: 'phone' }, item: { ...local().track_window.current_track, id: 'skip' }, progress_ms: 0, is_playing: true, timestamp: Date.now() });
-    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(249);
+    expect(external).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
     expect(external).toHaveBeenCalledWith(expect.objectContaining({ providerTrackId: 'skip' }));
   });
 
@@ -292,5 +294,18 @@ describe('Spotify browser output and its lyric clock', () => {
     expect(mocks.state).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(500);
     expect(mocks.state).toHaveBeenCalledTimes(2);
+  });
+
+  it('retains five-second remote checks while the tab is hidden', async () => {
+    vi.stubGlobal('document', { visibilityState: 'hidden', addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    try {
+      mocks.state.mockResolvedValue(null);
+      b.start({ webPlayer: false });
+      await vi.advanceTimersByTimeAsync(50);
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(mocks.state).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(mocks.state).toHaveBeenCalledTimes(2);
+    } finally { vi.unstubAllGlobals(); }
   });
 });

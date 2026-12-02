@@ -123,6 +123,7 @@ Updated: 2026-10-27. Status distinguishes implementation from verification. This
 - 2026-10-27, start: add persistent feature tracking at request start and end. Created this tracker while lyrics and library work remain active. No pending request was dropped.
 
 - 2026-10-27, outcome: feature tracker and start/end rule saved in both instruction files. Refreshed AGENTS.md instructions acknowledged. Pending feature requests retained and verification results recorded above.
+- 2026-12-02, outcome: fixed the main typecheck error. The Grunge posters and Messages Turbo looks (added in Variety and search) had no successor in lib/styles/migrate.ts; they now map to Konstrukt and Screenlife.
 
 ## Final verification (2026-10-27)
 
